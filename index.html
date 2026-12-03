@@ -183,6 +183,14 @@ section.block{padding-bottom:110px}
 .tool > p{color:var(--mute);font-size:.95rem}
 .tool .tip{font-size:.9rem;background:var(--pearl);border-radius:14px;padding:12px 14px;color:var(--ink)}
 .tool .btn{margin-top:auto;padding:13px 20px}
+.tool-wide{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1.1fr) minmax(0,1fr) auto;align-items:center;gap:20px 28px;transform:translateY(var(--ty,0))}
+.tool-wide .top{flex-direction:column;align-items:flex-start;gap:10px}
+.tool-wide h3{margin-bottom:6px}
+.tool-wide .copy p{color:var(--mute);font-size:.95rem}
+.tool-wide .btn{margin-top:0;white-space:nowrap}
+.tool-wide .note{display:block;margin-top:8px;font-size:.78rem;color:var(--mute);text-align:center}
+@media (max-width:1060px){.tool-wide{grid-template-columns:auto minmax(0,1fr)}.tool-wide .tip,.tool-wide .act{grid-column:1/-1}}
+@media (max-width:560px){.tool-wide{grid-template-columns:1fr}.tool-wide .act .btn{width:100%;justify-content:center}}
 .disclose{margin-top:26px;font-size:.84rem;color:var(--mute);max-width:80ch}
 @media (max-width:1060px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.tools{grid-template-columns:1fr}}
@@ -447,7 +455,7 @@ footer a:hover{color:var(--ink)}
     <div class="wrap">
       <div class="head reveal">
         <h2 style="max-width:14ch">Worth a place in your toolkit.</h2>
-        <p>Four tools Zeph has tested on real work. All have a free plan, so you can try before you pay.</p>
+        <p>Five tools Zeph has tested on real work. All have a free plan, so you can try before you pay.</p>
       </div>
       <div class="tools">
         <article class="tool reveal">
@@ -477,6 +485,18 @@ footer a:hover{color:var(--ink)}
           <p>Drafts articles, product pages and ads.</p>
           <p class="tip"><strong>Zeph's tip.</strong> Describe your reader in three bullet points first.</p>
           <a class="btn btn-dark" href="#" data-affiliate="writesonic">Try it free</a>
+        </article>
+        <article class="tool tool-wide reveal" style="--d:.32s">
+          <div class="top"><span class="badge">B</span><span class="tag">Creator tools</span></div>
+          <div class="copy">
+            <h3>Beacons</h3>
+            <p>Link in bio, a shop for your guides and comment auto-replies in one place. It's what runs the AI with Zeph store.</p>
+          </div>
+          <p class="tip"><strong>Zeph's tip.</strong> Set a Smart Reply so anyone who comments a keyword gets your free guide in their DMs.</p>
+          <div class="act">
+            <a class="btn btn-dark" href="https://beacons.ai/signup?c=aiwithzeph" data-affiliate="beacons" target="_blank" rel="sponsored noopener">Start free on Beacons</a>
+            <span class="note">Referral link. Free to start.</span>
+          </div>
         </article>
       </div>
       <p class="disclose">Some links are affiliate links. If you sign up through them, AI with Zeph may earn a commission at no extra cost to you. Recommendations come from hands-on testing only.</p>
