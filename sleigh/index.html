@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sleigh Catch · AI with Zeph</title>
+<meta name="description" content="A Christmas game Claude made from one sentence. Catch the presents, dodge the coal.">
+<style>
+html,body{margin:0;height:100%;background:#0b1430;overflow:hidden;font-family:system-ui,sans-serif}
+canvas{display:block;margin:0 auto;height:100vh;max-width:100vw;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="540" height="960"></canvas>
+<script>
+// Prompt: "Make a Christmas browser game: Santa's sleigh moves left and right to catch
+// falling presents and dodge lumps of coal. Score, 3 lives, snow, and it speeds up."
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const keys = {};
+addEventListener('keydown', e => { keys[e.key] = true; if (e.key === ' ' || e.key === 'Enter') start(); });
+addEventListener('keyup', e => keys[e.key] = false);
+cv.addEventListener('pointerdown', e => { start(); touchX(e); });
+cv.addEventListener('pointermove', e => { if (e.buttons) touchX(e); });
+function touchX(e){ const r = cv.getBoundingClientRect(); game.target = (e.clientX - r.left) / r.width * W; }
+
+const flakes = Array.from({length: 120}, () => ({x: Math.random()*W, y: Math.random()*H, r: Math.random()*2.5+0.8, s: Math.random()*0.8+0.4}));
+const COLORS = ['#e63946','#2a9d8f','#f4a261','#8338ec','#3a86ff'];
+const game = window.game = { state: 'title', x: W/2, target: null, items: [], score: 0, lives: 3, t: 0, speed: 1, pops: [], best: 0 };
+
+function start(){
+  if (game.state === 'play') return;
+  Object.assign(game, { state: 'play', x: W/2, target: null, items: [], score: 0, lives: 3, t: 0, speed: 1, pops: [] });
+}
+function spawn(){
+  const coal = Math.random() < Math.min(0.22 + game.speed*0.05, 0.45);
+  game.items.push({ x: 40 + Math.random()*(W-80), y: -40, vy: (2.2 + Math.random()*1.2) * game.speed, coal,
+    c: COLORS[Math.random()*COLORS.length|0], rot: Math.random()*6, vr: (Math.random()-.5)*0.06 });
+}
+function update(){
+  for (const f of flakes){ f.y += f.s; f.x += Math.sin((f.y+f.r*40)/60)*0.3; if (f.y > H) { f.y = -5; f.x = Math.random()*W; } }
+  if (game.state !== 'play') return;
+  game.t++;
+  game.speed = 1 + game.t / 1800;
+  if (game.t % Math.max(18, 48 - (game.speed*10|0)) === 0) spawn();
+  const sp = 7 + game.speed*1.5;
+  if (keys.ArrowLeft || keys.a) game.x -= sp;
+  if (keys.ArrowRight || keys.d) game.x += sp;
+  if (game.target !== null) game.x += Math.max(-sp, Math.min(sp, game.target - game.x));
+  game.x = Math.max(70, Math.min(W-70, game.x));
+  const sy = H - 140;
+  for (const it of game.items){
+    it.y += it.vy; it.rot += it.vr;
+    if (!it.done && it.y > sy - 20 && it.y < sy + 30 && Math.abs(it.x - game.x) < 70){
+      it.done = true;
+      if (it.coal){ game.lives--; game.pops.push({x: it.x, y: it.y, txt: 'COAL!', c: '#ff5a5a', life: 50}); if (game.lives <= 0){ game.state = 'over'; game.best = Math.max(game.best, game.score); } }
+      else { game.score += 10; game.pops.push({x: it.x, y: it.y, txt: '+10', c: '#ffe066', life: 40}); }
+    }
+  }
+  game.items = game.items.filter(it => !it.done && it.y < H + 50);
+  for (const p of game.pops){ p.y -= 1.2; p.life--; }
+  game.pops = game.pops.filter(p => p.life > 0);
+}
+function present(it){
+  ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot);
+  if (it.coal){
+    ctx.fillStyle = '#222'; ctx.beginPath();
+    for (let i = 0; i < 8; i++){ const a = i/8*Math.PI*2, r = 20 + (i%2)*6; ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r); }
+    ctx.fill(); ctx.fillStyle = '#555'; ctx.fillRect(-6,-10,6,5);
+  } else {
+    ctx.fillStyle = it.c; ctx.fillRect(-22,-22,44,44);
+    ctx.fillStyle = '#fff6'; ctx.fillRect(-22,-22,44,8);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(-4,-22,8,44); ctx.fillRect(-22,-4,44,8);
+    ctx.beginPath(); ctx.ellipse(-8,-26,9,6,-0.5,0,7); ctx.ellipse(8,-26,9,6,0.5,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+function sleigh(x, y){
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-70, 38); ctx.lineTo(60, 38); ctx.quadraticCurveTo(80, 38, 78, 20); ctx.stroke();
+  ctx.fillStyle = '#c1121f'; ctx.beginPath(); ctx.moveTo(-60, 30); ctx.lineTo(55, 30); ctx.quadraticCurveTo(70, 0, 55, -12); ctx.lineTo(-40, -12); ctx.quadraticCurveTo(-70, -12, -60, 30); ctx.fill();
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(-55, 8, 105, 6);
+  // Santa
+  ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(-5, -28, 22, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffe0c2'; ctx.beginPath(); ctx.arc(-5, -58, 14, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-5, -48, 13, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(-20, -66); ctx.lineTo(10, -66); ctx.lineTo(18, -88); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(-21, -70, 32, 7); ctx.beginPath(); ctx.arc(19, -88, 5, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  const g = ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0b1430'); g.addColorStop(1,'#283b7a');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = '#fffbe6'; ctx.beginPath(); ctx.arc(W-90, 120, 46, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e8f1ff'; ctx.beginPath(); ctx.moveTo(0, H-60);
+  for (let x = 0; x <= W; x += 30) ctx.lineTo(x, H-60 - Math.sin(x/70)*14);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (const f of flakes){ ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  for (const it of game.items) present(it);
+  sleigh(game.x, H - 140);
+  ctx.font = 'bold 30px system-ui'; ctx.textAlign = 'center';
+  for (const p of game.pops){ ctx.globalAlpha = p.life/40; ctx.fillStyle = p.c; ctx.fillText(p.txt, p.x, p.y); }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = 'bold 34px system-ui';
+  ctx.fillText('🎁 ' + game.score, 24, 56);
+  ctx.textAlign = 'right'; ctx.fillText('❤️'.repeat(Math.max(game.lives,0)), W-24, 56);
+  ctx.textAlign = 'center';
+  if (game.state !== 'play'){
+    ctx.fillStyle = '#0008'; ctx.fillRect(0, H/2-150, W, 300);
+    ctx.fillStyle = '#ffd166'; ctx.font = 'bold 60px system-ui';
+    ctx.fillText(game.state === 'over' ? 'GAME OVER' : 'SLEIGH CATCH', W/2, H/2-50);
+    ctx.fillStyle = '#fff'; ctx.font = '28px system-ui';
+    ctx.fillText(game.state === 'over' ? 'Score ' + game.score + ' · Best ' + game.best : 'Catch presents, dodge coal', W/2, H/2+5);
+    ctx.fillText('Tap or press Space to play', W/2, H/2+55);
+  }
+}
+(function loop(){ update(); draw(); requestAnimationFrame(loop); })();
+</script>
+<a href="https://aiwithzeph.com" style="position:fixed;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;font:600 14px system-ui;text-decoration:none;opacity:.8">Made by Claude from one sentence · AI with Zeph</a>
+</body>
+</html>
