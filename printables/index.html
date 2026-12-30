@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Etsy Printables Blueprint (free) + Plant Parent Planner</title>
+<meta name="description" content="Free from AI with Zeph: make printable planners with Claude and sell them on Etsy. Six steps, the exact prompt, a listing template, the honest catches, and a free 5-page Plant Parent Planner.">
+<meta property="og:title" content="The Etsy Printables Blueprint: free guide">
+<meta property="og:description" content="Six steps, one prompt, one listing template. Plus the free Plant Parent Planner.">
+<meta property="og:image" content="https://aiwithzeph.com/img/printables-cover.webp">
+<link rel="icon" href="/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--pearl:#F3F3F5;--ink:#0B0C10;--mute:#5D6272;--sig:#FF5A1F;--eye:#5EF0FF;--ok:#1FA971;--no:#E5484D}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif;background:linear-gradient(180deg,#F3F3F5,#E4E6EC);color:var(--ink);line-height:1.55;min-height:100vh}
+.wrap{max-width:860px;margin:0 auto;padding:40px 16px 64px}
+a{color:inherit}
+.top{display:flex;justify-content:space-between;align-items:center;font-family:Outfit,sans-serif;font-weight:700;letter-spacing:.04em;font-size:15px;text-transform:uppercase}
+.top a{text-decoration:none}
+.tag{display:inline-block;margin-top:36px;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;background:var(--ink);color:#fff;padding:6px 12px;border-radius:6px}
+.tag b{color:var(--sig)}
+.hero{display:grid;grid-template-columns:1.25fr .75fr;gap:32px;align-items:center}
+h1{font-family:Outfit,sans-serif;font-size:clamp(36px,7.5vw,60px);line-height:1;margin:16px 0 14px;letter-spacing:-.02em}
+h1 em,h2 em{font-style:italic;color:var(--sig)}
+h2{font-family:Outfit,sans-serif;font-size:clamp(24px,4vw,32px);margin:52px 0 14px;line-height:1.1}
+.lead{font-size:18px;color:var(--mute);max-width:560px}
+.cover{margin-top:40px;border-radius:14px;overflow:hidden;box-shadow:0 30px 60px rgba(20,24,40,.22);transform:rotate(2deg)}
+.cover img{display:block;width:100%;height:auto}
+.visor{position:relative;margin-top:34px;padding:46px 28px 28px;color:#fff;border-radius:44px 44px 56px 56px/34px 34px 46px 46px;background:radial-gradient(120% 90% at 28% 0%,#2B303A 0%,#0D0E12 52%,#030304 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.2),0 30px 60px rgba(20,24,40,.25);overflow:hidden}
+.visor::before,.visor::after{content:"";position:absolute;top:18px;width:26px;height:12px;border:5px solid var(--eye);border-bottom:0;border-radius:26px 26px 0 0;filter:drop-shadow(0 0 6px var(--eye));animation:blink 5s infinite}
+.visor::before{right:66px}.visor::after{right:30px}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.visor h2{margin:0 0 10px;font-size:26px}
+.visor p{color:#C9CDD6}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.btn{display:inline-block;font-weight:700;text-decoration:none;padding:14px 22px;border-radius:12px;background:var(--sig);color:#fff;transition:transform .15s,box-shadow .15s;border:0;font:inherit;font-weight:700;cursor:pointer}
+.btn.alt{background:#fff;color:var(--ink)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(255,90,31,.35)}
+.wave{display:flex;gap:5px;align-items:center;height:44px;margin-top:22px}
+.wave i{display:block;width:6px;border-radius:4px;background:var(--sig);height:30%}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{background:#fff;border-radius:18px;padding:18px;box-shadow:0 12px 30px rgba(20,24,40,.08)}
+.card b{display:block;font-family:Outfit,sans-serif;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--sig);margin-bottom:4px}
+.win .name{font-family:Outfit,sans-serif;font-weight:800;font-size:34px;color:var(--sig);line-height:1.1}
+.win{border-top:6px solid var(--sig)}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;counter-reset:w}
+.list div{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 8px 20px rgba(20,24,40,.06);counter-increment:w}
+.list div::before{content:counter(w);display:inline-grid;place-items:center;width:28px;height:28px;margin-right:10px;border-radius:50%;background:var(--sig);color:#fff;font-weight:700;font-size:14px}
+.note{margin-top:28px;font-size:15px;color:var(--mute);background:#fff;border-radius:14px;padding:16px 18px}
+.course ul{margin:12px 0 0 20px;color:#C9CDD6}
+.course li{margin:6px 0}
+.sub{margin-top:40px;text-align:center}
+.reveal{opacity:1}
+@media (prefers-reduced-motion:no-preference){
+ .js .reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease-out,transform .6s ease-out}
+ .js .reveal.in{opacity:1;transform:none}
+ .cover{animation:float 6s ease-in-out infinite}
+ @keyframes float{0%,100%{transform:rotate(2deg) translateY(0)}50%{transform:rotate(1deg) translateY(-10px)}}
+ .wave i{animation:eq 1.1s ease-in-out infinite alternate}
+ @keyframes eq{from{height:15%}to{height:100%}}
+}
+@media (max-width:640px){.hero{grid-template-columns:1fr}.cover{max-width:240px;margin:0 auto}}
+.code{margin-top:12px;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 8px 20px rgba(20,24,40,.06);font-size:15px;white-space:pre-wrap}
+.code b{display:block;font-family:Outfit,sans-serif;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--sig);margin-bottom:6px}
+.red ul{margin:12px 0 0 20px;color:#C9CDD6}.red li{margin:6px 0}
+.red::before,.red::after{border-color:var(--no);filter:drop-shadow(0 0 6px var(--no))}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.duo .card img{width:100%;height:auto;border-radius:10px;display:block;margin-bottom:12px}
+@media (max-width:640px){.duo{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><a href="/">AI with Zeph</a><a href="https://www.youtube.com/channel/UCjs5SjkMouRAUNhT8_gWxMQ?sub_confirmation=1">Subscribe</a></div>
+
+<div class="hero">
+<div>
+<span class="tag"><b>&#9679;</b> Free guide + free planner</span>
+<h1>The Etsy Printables <em>Blueprint.</em></h1>
+<p class="lead">Make a printable planner with Claude, list it on Etsy, and sell the same file again and again. Six steps, the exact prompt, a listing template and the honest catches. Plus the real Plant Parent Planner from the Short.</p>
+<div class="btns"><a class="btn" href="#get">Get both for free</a></div>
+</div>
+<div class="cover"><img src="/img/printables-cover.webp" alt="Cover of The Etsy Printables Blueprint" width="663" height="937"></div>
+</div>
+
+<div class="visor reveal" id="get">
+<h2>Download the blueprint</h2>
+<p>A 2-page PDF. Free, no sign-up, and you can share it.</p>
+<div class="btns">
+<a class="btn" href="/Etsy-Printables-Blueprint.pdf" download>Download the free blueprint</a>
+<a class="btn alt" href="https://www.youtube.com/channel/UCjs5SjkMouRAUNhT8_gWxMQ?sub_confirmation=1">Subscribe to AI with Zeph</a>
+</div>
+<div class="wave" aria-hidden="true" id="wave"></div>
+</div>
+
+<h2 class="reveal">The free <em>Plant Parent Planner</em></h2>
+<p class="lead reveal">The real 5-page planner Claude made in the Short: cover, my plants, 4-week watering tracker, feeding and repotting log, and wish list. Free for your own use. Please don't resell it: make your own with the prompt below.</p>
+<div class="duo reveal">
+<div class="card"><img src="/img/plant-planner-cover.webp" alt="Cover of the Plant Parent Planner" width="500" height="707" loading="lazy"><b>A4</b><a class="btn" href="/Plant-Parent-Planner-A4.pdf" download>Download A4 PDF</a></div>
+<div class="card"><img src="/img/plant-planner-tracker.webp" alt="Watering tracker page of the Plant Parent Planner" width="500" height="707" loading="lazy"><b>US Letter</b><a class="btn" href="/Plant-Parent-Planner-US-Letter.pdf" download>Download US Letter PDF</a></div>
+</div>
+
+<h2 class="reveal">The six <em>steps</em></h2>
+<div class="list reveal">
+<div>Pick a tiny niche: plant care planners, not "planners"</div>
+<div>Make it with Claude as a printable PDF (A4 + US Letter)</div>
+<div>Show the real pages: preview every page, plus a photo of a print</div>
+<div>One simple price: 5 pages for $8 (about £6)</div>
+<div>Keep your shop safe: say "made with AI", make trackers, not how-to guides</div>
+<div>Make ten, not one, and write every listing yourself</div>
+</div>
+
+<h2 class="reveal">Copy and <em>paste</em></h2>
+<div class="code reveal"><b>The prompt (Claude)</b>Make a 5-page printable [NICHE] planner as a PDF, in A4 and US Letter: a cover, [PAGE 2], [PAGE 3], [PAGE 4] and [PAGE 5]. Style: [COLOUR / MOOD]. Lots of writing space, clean lines, prints well in black and white too. No instructions or advice, only things to fill in.</div>
+<div class="code reveal"><b>The listing</b>Title: [Niche] Planner Printable, [main use], A4 + US Letter, Instant Download
+Description: A 5-page printable [niche] planner: [list the pages]. Print at home as many times as you like. You get 2 PDFs (A4 and US Letter). This is a digital download: nothing is posted to you. Made with the help of AI and checked page by page by me.</div>
+
+<h2 class="reveal">What you <em>keep</em></h2>
+<div class="grid reveal">
+<div class="card"><b>Sale</b>$8.00</div>
+<div class="card"><b>Etsy fees (US)</b>-$1.21 (6.5% + 3% + $0.25 + $0.20 listing)</div>
+<div class="card win"><b>You keep</b><span class="name">$6.79</span></div>
+</div>
+
+<div class="visor red reveal">
+<h2>Red Light <em>Round</em></h2>
+<p>The catches, before you start:</p>
+<ul>
+<li>Not passive at first: most new listings sell nothing for weeks, and Etsy is crowded.</li>
+<li>Every listing costs $0.20, again when it renews. UK payment fees are higher (4% + £0.20). Fees change, so check Etsy's fee page.</li>
+<li>Etsy bans AI-made patterns, recipes and how-to guides, removes bot-made listings, and asks you to say when AI was used.</li>
+<li>Don't copy other sellers' designs or use brands and characters you don't own.</li>
+<li>Income from sales may need declaring (UK: HMRC; US: IRS). Check the rules where you live.</li>
+</ul>
+</div>
+
+<h2 class="reveal">Watch the <em>Short</em></h2>
+<p class="lead reveal">See all six steps on the AI with Zeph YouTube channel.</p>
+<div class="btns reveal"><a class="btn alt" href="https://www.youtube.com/channel/UCjs5SjkMouRAUNhT8_gWxMQ/shorts" target="_blank" rel="noopener">Watch on YouTube</a></div>
+
+<div class="sub"><a class="btn" href="https://www.youtube.com/channel/UCjs5SjkMouRAUNhT8_gWxMQ?sub_confirmation=1">Subscribe to AI with Zeph</a></div>
+</div>
+<script>
+document.documentElement.classList.add('js');
+var w=document.getElementById('wave');for(var i=0;i<36;i++){var b=document.createElement('i');b.style.animationDelay=(-(i*0.37)%1.1).toFixed(2)+'s';w.appendChild(b)}
+var io='IntersectionObserver' in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12}):null;
+document.querySelectorAll('.reveal').forEach(function(el){io?io.observe(el):el.classList.add('in')});
+</script>
+</body>
+</html>
