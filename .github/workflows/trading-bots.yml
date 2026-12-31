@@ -1,0 +1,104 @@
+name: Trading bot contest (pretend money)
+
+# Claude vs a free AI vs a coin flip. Pretend money only, no broker, no real trades.
+# Times are UTC. The US market is open 14:30 to 21:00 UTC in January.
+on:
+  schedule:
+    - cron: "0 15 * * 1-5"    # decision 1: 10:00 New York
+    - cron: "0 19 * * 1-5"    # decision 2: 14:00 New York
+    - cron: "15 21 * * 1-5"   # closing score: 16:15 New York
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "trade = bots decide now, mark = just record the score"
+        type: choice
+        options: [mark, trade]
+        default: mark
+      dry:
+        description: "Test run (nothing is saved to the scoreboard)"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "tradingbot/bot/**"
+      - ".github/workflows/trading-bots.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trading-bots
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      FREE_MODEL: llama3.1:8b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+
+      - name: Work out what to do
+        id: plan
+        run: |
+          MODE="trade"; DRY=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then DRY="--dry"; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MODE="${{ inputs.mode }}"
+            if [ "${{ inputs.dry }}" = "true" ]; then DRY="--dry"; fi
+          fi
+          if [ "${{ github.event.schedule }}" = "15 21 * * 1-5" ]; then MODE="mark"; fi
+          # Before the first day and after the last one there is nothing to decide.
+          TODAY=$(TZ=America/New_York date +%F)
+          if [ -z "$DRY" ] && { [ "$TODAY" \< "2027-01-04" ] || [ "$TODAY" \> "2027-01-11" ]; }; then MODE="mark"; fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "dry=$DRY" >> "$GITHUB_OUTPUT"
+          echo "Mode: $MODE $DRY"
+
+      - name: Check the Claude key is there
+        if: steps.plan.outputs.mode == 'trade' && steps.plan.outputs.dry == ''
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY is not set in the repository secrets. Nobody trades until it is, so the contest stays fair."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Claude library
+        if: steps.plan.outputs.mode == 'trade'
+        run: pip install -q -r tradingbot/bot/requirements.txt
+
+      - name: Start the free AI (Ollama)
+        if: steps.plan.outputs.mode == 'trade'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 2; done
+          ollama pull "$FREE_MODEL"
+
+      - name: Run the bots
+        run: python tradingbot/bot/run.py ${{ steps.plan.outputs.mode }} ${{ steps.plan.outputs.dry }}
+
+      - name: Show the test result
+        if: steps.plan.outputs.dry != ''
+        run: cat tradingbot/data-test/log.jsonl || true
+
+      - name: Save the score
+        if: steps.plan.outputs.dry == ''
+        run: |
+          git config user.name "zeph-trading-bots"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tradingbot/data
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git commit -q -m "Trading bots: ${{ steps.plan.outputs.mode }} $(date -u +'%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3 4; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main; sleep $((i * 5))
+          done
+          exit 1

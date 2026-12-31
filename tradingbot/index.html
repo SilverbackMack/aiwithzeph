@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Claude vs Free AI vs a Coin Flip · Live trading bot scoreboard · AI with Zeph</title>
+<meta name="description" content="Three trading bots, $10,000 of pretend money each, the same live stock prices and the same rules. Claude, a free AI and a coin flip. Watch the live score.">
+<meta property="og:title" content="Claude Trading Bot vs Free AI vs a Coin Flip">
+<meta property="og:description" content="Pretend money, live prices, 7 days. Who wins?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aiwithzeph.com/tradingbot/">
+<meta name="theme-color" content="#e9ecf3">
+<link rel="icon" href="../img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112..125,600..800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --pearl:#e9ecf3; --shell:#f8f9fc; --ink:#0b1020; --mute:#454d68; --line:#cfd5e3;
+  --glass:#0b1020; --on-glass:#eef1f8; --on-glass-mute:#b4bdd4;
+  --orange:#ff5a1f; --orange-deep:#b83a0c; --blue:#2450d8; --blue-soft:#9db4ff;
+  --up:#0f7a4b; --down:#b3261e; --up-g:#5fe0a5; --down-g:#ff8f85;
+  --c-claude:#ff5a1f; --c-free:#6f8dff; --c-coin:#f2c94c; --c-index:#b4bdd4;
+  --display:"Archivo","Arial Narrow",Arial,sans-serif;
+  --serif:"Instrument Serif",Georgia,serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --body:"Manrope","Segoe UI",system-ui,sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --visor:polygon(0 18%,4% 0,96% 0,100% 18%,100% 82%,96% 100%,4% 100%,0 82%);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;color:var(--ink);font:400 16px/1.5 var(--body);
+  background-color:var(--pearl);
+  background-image:linear-gradient(rgba(11,16,32,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(11,16,32,.055) 1px,transparent 1px);
+  background-size:36px 36px;background-attachment:fixed}
+::selection{background:var(--orange);color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1080px;margin:0 auto;padding:18px 18px calc(48px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px}
+.mark{font:800 20px/1 var(--display);font-stretch:125%;letter-spacing:.02em;text-transform:uppercase;text-decoration:none;color:var(--ink)}
+.mark i{font:italic 400 26px/1 var(--serif);color:var(--orange-deep);text-transform:none;letter-spacing:0;margin-left:.12em}
+.home{font:600 14px var(--body);color:var(--mute);text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:1px}
+.home:hover{color:var(--ink);border-color:var(--ink)}
+
+.label{font:700 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+h1{font:800 clamp(40px,8.6vw,92px)/.9 var(--display);font-stretch:125%;letter-spacing:-.02em;text-transform:uppercase;margin:12px 0 0;text-wrap:balance}
+h1 i{display:inline-block;font:italic 400 1.04em/.8 var(--serif);text-transform:none;color:var(--orange-deep);letter-spacing:-.01em}
+h2{font:800 clamp(22px,4.4vw,32px)/1 var(--display);font-stretch:125%;text-transform:uppercase;margin:0 0 14px;letter-spacing:-.01em}
+.lede{font-size:clamp(17px,2.4vw,20px);max-width:56ch;margin:18px 0 0;color:var(--mute)}
+.lede b{color:var(--ink)}
+
+.status{display:inline-flex;align-items:center;gap:9px;background:var(--ink);color:var(--on-glass);padding:9px 16px 9px 13px;clip-path:var(--visor);font:700 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.status .dot{width:9px;height:9px;border-radius:50%;background:var(--on-glass-mute)}
+.status.live .dot{background:var(--orange);animation:pulse 1.4s infinite}
+.status.done .dot{background:var(--up-g)}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+.demo{display:none;margin:14px 0 0;background:var(--orange);color:var(--ink);font:700 13px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:9px 12px;border-radius:4px}
+.demo.on{display:inline-block}
+
+.panel{background:var(--glass);color:var(--on-glass);border-radius:10px;padding:clamp(18px,3.6vw,32px);box-shadow:0 40px 70px -44px rgba(11,16,32,.85);margin-top:26px;position:relative;overflow:hidden}
+.panel .label{color:var(--on-glass-mute)}
+.panel h2{color:var(--on-glass)}
+.eyes{position:absolute;top:18px;right:20px;display:flex;gap:10px}
+.eyes b{width:22px;height:11px;border:3px solid #5ef0ff;border-bottom:0;border-radius:22px 22px 0 0;animation:blink 4.6s infinite}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+
+/* leaderboard */
+.board{display:grid;gap:10px;margin-top:6px}
+.row{display:grid;grid-template-columns:44px 1fr auto;gap:6px 14px;align-items:center;padding:14px 16px;border-radius:7px;background:rgba(238,241,248,.06);border:1px solid rgba(238,241,248,.1);transition:transform .7s var(--ease),background .4s;animation:rise .7s var(--ease) both}
+.row:nth-child(2){animation-delay:.07s}.row:nth-child(3){animation-delay:.14s}.row:nth-child(4){animation-delay:.21s}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.row.first{background:rgba(255,90,31,.14);border-color:rgba(255,90,31,.5)}
+.rank{font:800 30px/1 var(--display);font-stretch:125%;color:var(--on-glass-mute)}
+.row.first .rank{color:var(--orange)}
+.who{min-width:0}
+.who .name{font:800 clamp(18px,3.4vw,26px)/1.05 var(--display);font-stretch:122%;text-transform:uppercase;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.who .sub{font:500 12px/1.3 var(--mono);color:var(--on-glass-mute);margin-top:5px;overflow-wrap:anywhere}
+.money{text-align:right}
+.money .val{font:700 clamp(20px,4vw,30px)/1 var(--mono);font-variant-numeric:tabular-nums}
+.money .pct{font:700 14px/1 var(--mono);margin-top:6px;font-variant-numeric:tabular-nums}
+.pos{color:var(--up-g)}.neg{color:var(--down-g)}.flat{color:var(--on-glass-mute)}
+.bar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(238,241,248,.1);position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;left:50%;width:0;border-radius:3px;transition:width 1s var(--ease),left 1s var(--ease)}
+.bar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:rgba(238,241,248,.45)}
+.note{font:500 12px/1.5 var(--mono);color:var(--on-glass-mute);margin:14px 0 0}
+
+/* chart */
+.chartbox{margin-top:8px}
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart text{font:500 12px var(--mono);fill:var(--on-glass-mute)}
+.chart .grid{stroke:rgba(238,241,248,.12);stroke-width:1}
+.chart .base{stroke:rgba(238,241,248,.5);stroke-dasharray:4 5}
+.chart path.line{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.chart path.line.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.chart .endlab{font:700 12px var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font:600 13px var(--body);color:var(--on-glass)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.empty{padding:38px 10px;text-align:center;color:var(--on-glass-mute);font:500 14px/1.6 var(--mono)}
+
+/* light sections */
+section.light{margin-top:44px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.card{background:var(--shell);border:1px solid var(--line);border-radius:8px;padding:16px}
+.card h3{font:800 17px/1.1 var(--display);font-stretch:122%;text-transform:uppercase;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+.card .cash{font:500 13px var(--mono);color:var(--mute);margin-bottom:10px}
+.hold{display:flex;justify-content:space-between;gap:10px;font:500 13px/1.3 var(--mono);padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.hold b{font-weight:700}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.filters button{border:1px solid var(--line);background:var(--shell);border-radius:999px;padding:8px 14px;font:700 13px var(--body)}
+.filters button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--on-glass)}
+.feed{display:grid;gap:10px}
+.dec{background:var(--shell);border:1px solid var(--line);border-left:5px solid var(--ink);border-radius:8px;padding:14px 16px}
+.dec .head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:baseline}
+.dec .head b{font:800 16px/1 var(--display);font-stretch:122%;text-transform:uppercase}
+.dec .head span{font:500 12px var(--mono);color:var(--mute)}
+.dec p{margin:8px 0 0;max-width:75ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font:700 12px/1 var(--mono);padding:6px 9px;border-radius:4px;background:#e2e6f0;color:var(--ink)}
+.chip.buy{background:#d6f1e3;color:#0b5c38}.chip.sell{background:#fbdcd8;color:#8c1c15}.chip.no{background:#e2e6f0;color:var(--mute)}
+.chip.coin{background:#fdf0c4;color:#6b5200}
+.more{margin-top:12px;border:1px solid var(--ink);background:none;border-radius:6px;padding:10px 16px;font:700 14px var(--body)}
+
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.rules .card p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.fine{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;max-width:78ch}
+.fine b{color:var(--ink)}
+@media (max-width:560px){.row{grid-template-columns:32px 1fr}.money{grid-column:2;text-align:left;display:flex;gap:12px;align-items:baseline}.money .pct{margin:0}.rank{font-size:24px}.eyes{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.chart path.line.draw{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="/">AI with <i>Zeph</i></a>
+    <a class="home" href="/">All free tools and guides</a>
+  </header>
+
+  <div class="status" id="status"><span class="dot"></span><span id="statustext">Loading</span></div>
+  <h1>Claude vs Free AI vs <i>a coin flip</i></h1>
+  <p class="lede">Three trading bots. <b>$10,000 of pretend money each.</b> Same 12 stocks, same live prices, same rules, for 7 days. One is run by Claude, one by a free AI anyone can download, and one just flips a coin.</p>
+  <div class="demo" id="demo">Demo data. Not real results.</div>
+
+  <div class="panel">
+    <div class="eyes" aria-hidden="true"><b></b><b></b></div>
+    <div class="label">Live score</div>
+    <h2 style="margin-top:8px">Who is winning</h2>
+    <div class="board" id="board"></div>
+    <p class="note" id="updated"></p>
+  </div>
+
+  <div class="panel">
+    <div class="label">Portfolio value over time</div>
+    <h2 style="margin-top:8px">The race</h2>
+    <div class="chartbox" id="chartbox"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <section class="light">
+    <div class="label">Right now</div>
+    <h2 style="margin-top:8px">What each bot is holding</h2>
+    <div class="grid2" id="holdings"></div>
+  </section>
+
+  <section class="light">
+    <div class="label">Every decision, in their own words</div>
+    <h2 style="margin-top:8px">The trade log</h2>
+    <div class="filters" id="filters"></div>
+    <div class="feed" id="feed"></div>
+    <button class="more" id="more" hidden>Show older decisions</button>
+  </section>
+
+  <section class="light">
+    <div class="label">Same for everyone</div>
+    <h2 style="margin-top:8px">The rules</h2>
+    <div class="rules">
+      <div class="card"><h3>Pretend money</h3><p>Everyone starts with $10,000 that does not exist. No broker, no exchange, no real trades.</p></div>
+      <div class="card"><h3>Live prices</h3><p>Twice every trading day the bots see the same live prices for the same 12 big US stocks. Orders fill at those prices with no fees.</p></div>
+      <div class="card"><h3>No tricks</h3><p>Buy and sell only. No borrowing, no betting against a stock, and no stock above half of a portfolio. The AIs get prices only, no news.</p></div>
+      <div class="card"><h3>The coin</h3><p>Picks 3 stocks at random each time. Heads buys $1,000 of it. Tails sells $1,000 of it, if it owns any.</p></div>
+      <div class="card"><h3>The yardstick</h3><p>The grey line puts the whole $10,000 into an S&amp;P 500 fund on day one and never touches it. Beating that is the real test.</p></div>
+      <div class="card"><h3>All on record</h3><p>Every answer the AIs give is saved, word for word, the moment they give it. Nothing is edited afterwards.</p></div>
+    </div>
+  </section>
+
+  <p class="fine"><b>This is an experiment for a video, not financial advice.</b> Nobody here is telling you what to buy. Seven days is far too short to prove a strategy works, most people who day trade lose money, and a bot can lose it faster. Please do not copy these trades with real money.</p>
+</div>
+
+<script>
+(function(){
+"use strict";
+var ORDER=["claude","free","coin","index"];
+var COLORS={claude:"var(--c-claude)",free:"var(--c-free)",coin:"var(--c-coin)",index:"var(--c-index)"};
+var HEX={claude:"#ff5a1f",free:"#6f8dff",coin:"#f2c94c",index:"#b4bdd4"};
+var demo=/[?&]demo/.test(location.search);
+var filter="all", shown=12, firstDraw=true, state=null;
+function $(id){return document.getElementById(id)}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function money(n){return "$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function pct(v,start){var p=(v/start-1)*100;return (p>=0?"+":"")+p.toFixed(2)+"%"}
+function cls(v,start){return Math.abs(v-start)<0.005?"flat":(v>start?"pos":"neg")}
+function when(t){var d=new Date(t);return d.toLocaleString(undefined,{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
+function label(k){return state.bots[k].label}
+function sub(k){var c=state.contest;
+  if(k==="claude")return "Model: "+c.claude_model;
+  if(k==="free")return "Model: "+c.free_model+" (free, run with Ollama)";
+  if(k==="coin")return "Heads buys, tails sells";
+  return "Buys once and holds. The yardstick."}
+
+function drawStatus(){
+  var c=state.contest,s=$("status"),t=$("statustext");
+  s.className="status";
+  var days=tradingDays(c.start_day,c.end_day);
+  if(c.status==="running"){s.classList.add("live");
+    var today=state.updated?state.updated.slice(0,10):"";var n=0;days.forEach(function(d,i){if(d<=today)n=i+1});
+    t.textContent="Live · day "+Math.max(n,1)+" of "+days.length;}
+  else if(c.status==="finished"){s.classList.add("done");t.textContent="Final result";}
+  else{t.textContent="Starts "+new Date(c.start_day+"T12:00:00Z").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});}
+}
+function tradingDays(a,b){var out=[],d=new Date(a+"T12:00:00Z"),e=new Date(b+"T12:00:00Z");
+  while(d<=e){var w=d.getUTCDay();if(w>0&&w<6)out.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+1)}return out}
+
+function drawBoard(){
+  var start=state.contest.start_cash,box=$("board");box.textContent="";
+  var keys=ORDER.slice().sort(function(a,b){return state.bots[b].value-state.bots[a].value});
+  var maxMove=0.5;keys.forEach(function(k){maxMove=Math.max(maxMove,Math.abs(state.bots[k].value/start-1)*100)});
+  var started=state.contest.status!=="waiting";
+  keys.forEach(function(k,i){
+    var b=state.bots[k],row=el("div","row"+(i===0&&started&&b.value!==state.bots[keys[1]].value?" first":""));
+    row.appendChild(el("div","rank",started?String(i+1):"·"));
+    var who=el("div","who"),name=el("div","name");
+    var sw=el("span","sw");sw.style.background=COLORS[k];name.appendChild(sw);name.appendChild(document.createTextNode(b.label));
+    who.appendChild(name);who.appendChild(el("div","sub",sub(k)+" · "+b.trades+" trade"+(b.trades===1?"":"s")));
+    row.appendChild(who);
+    var m=el("div","money");m.appendChild(el("div","val",money(b.value)));
+    m.appendChild(el("div","pct "+cls(b.value,start),pct(b.value,start)));row.appendChild(m);
+    var bar=el("div","bar"),fill=document.createElement("i");fill.style.background=COLORS[k];bar.appendChild(fill);row.appendChild(bar);
+    box.appendChild(row);
+    var move=(b.value/start-1)*100,w=Math.abs(move)/maxMove*50;
+    requestAnimationFrame(function(){requestAnimationFrame(function(){fill.style.width=w+"%";fill.style.left=(move<0?50-w:50)+"%"})});
+  });
+  $("updated").textContent=state.updated?("Last checked "+when(state.updated)+" (your time). This page refreshes itself every minute. The white mark is break-even."):"The bots have not started yet. Everyone is on $10,000.";
+}
+
+function drawChart(){
+  var box=$("chartbox"),leg=$("legend");box.textContent="";leg.textContent="";
+  var h=state.history||[],start=state.contest.start_cash;
+  if(h.length<2){box.appendChild(el("div","empty",h.length?"First prices are in. The lines appear after the next check.":"The race starts when the US market opens on the first day. Four lines will appear here."));return}
+  var W=1000,H=420,L=64,R=120,T=16,B=34,NS="http://www.w3.org/2000/svg";
+  var lo=start,hi=start;h.forEach(function(p){ORDER.forEach(function(k){lo=Math.min(lo,p[k]);hi=Math.max(hi,p[k])})});
+  var pad=Math.max((hi-lo)*0.12,20);lo-=pad;hi+=pad;
+  function X(i){return L+(W-L-R)*i/(h.length-1)}
+  function Y(v){return T+(H-T-B)*(1-(v-lo)/(hi-lo))}
+  function S(tag,attrs,text){var e=document.createElementNS(NS,tag);for(var a in attrs)e.setAttribute(a,attrs[a]);if(text!=null)e.textContent=text;return e}
+  var svg=S("svg",{viewBox:"0 0 "+W+" "+H,"class":"chart",role:"img","aria-label":"Line chart of each portfolio's value over time"});
+  var step=niceStep((hi-lo)/5);
+  for(var v=Math.ceil(lo/step)*step;v<=hi;v+=step){
+    svg.appendChild(S("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),"class":"grid"}));
+    svg.appendChild(S("text",{x:L-10,y:Y(v)+4,"text-anchor":"end"},"$"+Math.round(v).toLocaleString("en-US")));
+  }
+  svg.appendChild(S("line",{x1:L,x2:W-R,y1:Y(start),y2:Y(start),"class":"base"}));
+  var lastDay="";h.forEach(function(p,i){var d=p.t.slice(0,10);if(d!==lastDay){lastDay=d;
+    svg.appendChild(S("text",{x:X(i),y:H-8,"text-anchor":i===0?"start":"middle"},new Date(p.t).toLocaleDateString(undefined,{weekday:"short",day:"numeric"})))}});
+  var ends=[];
+  ORDER.slice().reverse().forEach(function(k){
+    var d=h.map(function(p,i){return (i?"L":"M")+X(i).toFixed(1)+" "+Y(p[k]).toFixed(1)}).join(" ");
+    var path=S("path",{d:d,"class":"line"+(firstDraw?" draw":""),stroke:HEX[k]});
+    if(k==="index")path.setAttribute("stroke-dasharray","2 8");
+    svg.appendChild(path);
+    if(firstDraw&&k!=="index"){var len=0;for(var i=1;i<h.length;i++){len+=Math.hypot(X(i)-X(i-1),Y(h[i][k])-Y(h[i-1][k]))}path.style.setProperty("--len",Math.ceil(len)+1)}
+    else path.classList.remove("draw");
+    var last=h[h.length-1][k];
+    svg.appendChild(S("circle",{cx:X(h.length-1),cy:Y(last),r:5,fill:HEX[k],stroke:"#0b1020","stroke-width":2}));
+    ends.push({k:k,y:Y(last),v:last});
+  });
+  ends.sort(function(a,b){return a.y-b.y});
+  for(var i=1;i<ends.length;i++){if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16}
+  ends.forEach(function(e){svg.appendChild(S("text",{x:W-R+12,y:e.y+4,"class":"endlab",fill:HEX[e.k]},shortName(e.k)+" "+pct(e.v,start)))});
+  box.appendChild(svg);
+  ORDER.forEach(function(k){var s=el("span"),sw=el("span","sw");sw.style.background=COLORS[k];s.appendChild(sw);s.appendChild(document.createTextNode(label(k)));leg.appendChild(s)});
+  firstDraw=false;
+}
+function shortName(k){return {claude:"Claude",free:"Free AI",coin:"Coin",index:"S&P 500"}[k]}
+function niceStep(x){var p=Math.pow(10,Math.floor(Math.log10(x))),n=x/p;return (n<1.5?1:n<3.5?2:n<7.5?5:10)*p}
+
+function drawHoldings(){
+  var box=$("holdings");box.textContent="";
+  ORDER.forEach(function(k){
+    var b=state.bots[k],card=el("div","card"),h3=el("h3"),sw=el("span","sw");
+    sw.style.background=HEX[k];if(k==="coin")sw.style.background="#c79a00";if(k==="index")sw.style.background="#7d869e";
+    h3.appendChild(sw);h3.appendChild(document.createTextNode(b.label));card.appendChild(h3);
+    card.appendChild(el("div","cash","Cash "+money(b.cash)));
+    var syms=Object.keys(b.positions||{});
+    if(!syms.length){var none=el("div","hold");none.appendChild(el("span",null,"No stocks yet"));card.appendChild(none)}
+    syms.map(function(s){return {s:s,v:b.positions[s]*(state.prices[s]||0)}}).sort(function(a,c){return c.v-a.v}).forEach(function(p){
+      var row=el("div","hold");row.appendChild(el("b",null,p.s));row.appendChild(el("span",null,money(p.v)+" · "+Math.round(p.v/b.value*100)+"%"));card.appendChild(row)});
+    box.appendChild(card);
+  });
+}
+
+function drawFeed(){
+  var f=$("filters");f.textContent="";
+  [["all","All"],["claude","Claude"],["free","Free AI"],["coin","Coin flip"]].forEach(function(x){
+    var b=el("button",null,x[1]);b.setAttribute("aria-pressed",String(filter===x[0]));
+    b.addEventListener("click",function(){filter=x[0];shown=12;drawFeed()});f.appendChild(b)});
+  var feed=$("feed");feed.textContent="";
+  var list=(state.decisions||[]).filter(function(d){return d.bot!=="index"&&(filter==="all"||d.bot===filter)}).reverse();
+  if(!list.length){feed.appendChild(el("div","card","No decisions yet. The first ones land about half an hour after the US market opens on day one."))}
+  list.slice(0,shown).forEach(function(d){
+    var card=el("div","dec");card.style.borderLeftColor=d.bot==="coin"?"#c79a00":HEX[d.bot];
+    var head=el("div","head");head.appendChild(el("b",null,label(d.bot)));
+    head.appendChild(el("span",null,when(d.time)+" · worth "+money(d.value_after)+" after"));card.appendChild(head);
+    card.appendChild(el("p",null,d.reasoning||""));
+    var chips=el("div","chips");
+    (d.flips||[]).forEach(function(x){chips.appendChild(el("span","chip coin",x.symbol+": "+x.flip))});
+    (d.filled||[]).forEach(function(x){chips.appendChild(el("span","chip "+x.action,(x.action==="buy"?"Bought ":"Sold ")+money(x.usd)+" "+x.symbol+" @ "+money(x.price)))});
+    (d.rejected||[]).forEach(function(x){var o=x.order||{};chips.appendChild(el("span","chip no",(typeof o==="object"?((o.action||"order")+" "+(o.symbol||"")):String(o))+" not filled: "+x.why))});
+    if(!(d.filled||[]).length&&!(d.rejected||[]).length)chips.appendChild(el("span","chip no","No trades"));
+    card.appendChild(chips);feed.appendChild(card);
+  });
+  var more=$("more");more.hidden=list.length<=shown;
+}
+$("more").addEventListener("click",function(){shown+=12;drawFeed()});
+
+function draw(){drawStatus();drawBoard();drawChart();drawHoldings();drawFeed()}
+function load(){
+  if(demo){state=demoState();$("demo").classList.add("on");draw();return}
+  fetch("data/state.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(s){
+    if(state&&state.updated===s.updated)return;state=s;draw()}).catch(function(){
+    if(!state)$("statustext").textContent="Could not load the score. Try again shortly."});
+}
+function demoState(){
+  var names=["AAPL","MSFT","NVDA","AMZN","GOOGL","META","TSLA","NFLX","AMD","COST","JPM","DIS"];
+  var seed=7;function r(){seed=(seed*16807)%2147483647;return seed/2147483647}
+  var v={claude:10000,free:10000,coin:10000,index:10000},hist=[],dec=[];
+  var days=["2027-01-04","2027-01-05","2027-01-06","2027-01-07","2027-01-08"];
+  days.forEach(function(d,di){["15:00","19:00","21:10"].forEach(function(t,ti){
+    ORDER.forEach(function(k){v[k]=Math.round(v[k]*(1+(r()-.48)*(k==="index"?.006:.016))*100)/100});
+    var stamp=d+"T"+t+":00Z";hist.push({t:stamp,claude:v.claude,free:v.free,coin:v.coin,index:v.index});
+    if(ti<2){dec.push({time:stamp,bot:"claude",value_after:v.claude,reasoning:"Example answer. Nvidia and AMD are both up over the week, so I am adding a little to each and keeping some cash back.",filled:[{action:"buy",symbol:"NVDA",usd:1500,price:201.4}],rejected:[]});
+      dec.push({time:stamp,bot:"free",value_after:v.free,reasoning:"Example answer. Tesla dropped today so I will buy the dip.",filled:[{action:"buy",symbol:"TSLA",usd:2000,price:412.1}],rejected:[]});
+      dec.push({time:stamp,bot:"coin",value_after:v.coin,reasoning:"Heads buys $1,000, tails sells $1,000.",flips:[{symbol:"DIS",flip:"heads"},{symbol:"JPM",flip:"tails"},{symbol:"COST",flip:"heads"}],filled:[{action:"buy",symbol:"DIS",usd:1000,price:118.2},{action:"buy",symbol:"COST",usd:1000,price:1051.4}],rejected:[{order:{action:"sell",symbol:"JPM"},why:"does not own it"}]});}
+  })});
+  var prices={};names.forEach(function(n){prices[n]=100});prices.SPY=700;
+  function bot(l,k,pos){return {label:l,cash:Math.round(v[k]*.3*100)/100,positions:pos,value:v[k],trades:9}}
+  return {contest:{start_cash:10000,start_day:"2027-01-04",end_day:"2027-01-11",status:"running",claude_model:"claude-opus-5-6",free_model:"llama3.1:8b"},
+    bots:{claude:bot("Claude","claude",{NVDA:v.claude*.004,AMD:v.claude*.003}),free:bot("Free AI","free",{TSLA:v.free*.007}),coin:bot("Coin flip","coin",{DIS:v.coin*.003,COST:v.coin*.004}),index:{label:"S&P 500 (just hold)",cash:0,positions:{SPY:v.index/700},value:v.index,trades:1}},
+    history:hist,decisions:dec,prices:prices,updated:hist[hist.length-1].t};
+}
+load();if(!demo)setInterval(load,60000);
+})();
+</script>
+</body>
+</html>
