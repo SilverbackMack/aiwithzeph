@@ -1,0 +1,543 @@
+/// GATE RUSH: a gate-runner crowd shooter. The whole game simulation lives here, in Blood.
+/// The browser page only reads these buffers and draws them.
+///
+/// Buffers (all owned by the page, lent to every call):
+///   hdr  [f32; 64]   game state (see H_* below)
+///   run  [f32]       squad runners, 4 floats each: x, y, ux, uy
+///   ene  [f32]       enemy robots, 4 floats each: x, y, hp, kind
+///   bul  [f32]       shots, 4 floats each: x, y, damage, spare
+///   gat  [f32]       gates, 8 floats each: x, y, half width, op, value, used, pair, spare
+///   grid [u32]       scratch for hit tests: GX*GY cell heads, then one link per enemy
+///   rng  [u32; 1]    random state
+namespace gate
+
+pub const H_N: u64 = 0
+pub const H_LX: u64 = 1
+pub const H_TIME: u64 = 2
+pub const H_STATE: u64 = 3
+pub const H_ENEMIES: u64 = 4
+pub const H_BULLETS: u64 = 5
+pub const H_GATES: u64 = 6
+pub const H_STAGE: u64 = 7
+pub const H_KILLS: u64 = 8
+pub const H_SPAWN_T: u64 = 9
+pub const H_FIRE_T: u64 = 10
+pub const H_GATE_T: u64 = 11
+pub const H_BOSS: u64 = 12
+pub const H_BOSS_X: u64 = 13
+pub const H_BOSS_Y: u64 = 14
+pub const H_BOSS_HP: u64 = 15
+pub const H_BOSS_MAX: u64 = 16
+pub const H_PEAK: u64 = 17
+pub const H_CAP_HIT: u64 = 18
+pub const H_GATES_DONE: u64 = 19
+pub const H_RADIUS: u64 = 20
+pub const H_FX_OP: u64 = 21
+pub const H_FX_VAL: u64 = 22
+pub const H_FX_T: u64 = 23
+pub const H_INPUT_X: u64 = 24
+pub const H_MODE: u64 = 25
+pub const H_LOST: u64 = 26
+pub const H_GAINED: u64 = 27
+pub const H_PAIR: u64 = 28
+pub const H_BOSS_KILLS: u64 = 29
+
+pub const PY: f32 = 0.20
+/// The road is long: one unit of depth covers less ground than one unit of width.
+pub const DEPTH: f32 = 0.34
+pub const GX: u64 = 48
+pub const GY: u64 = 96
+pub const GOLDEN: f32 = 2.399963
+
+@overflow(wrap)
+pub fn next(mut rng: [u32]) -> u32 {
+    let x: u32 = rng[0]
+    if x == 0 { x = 0x9e3779b9 }
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    rng[0] = x
+    x
+}
+
+pub fn rnd(mut rng: [u32]) -> f32 {
+    (next(mut rng) >> 8).to_f32() / 16777216.0
+}
+
+/// Seat `i` of the crowd on a sunflower spiral (unit offsets, scaled later).
+pub fn seat(mut run: [f32], i: u64, x: f32, y: f32) {
+    let r: f32 = std.f32.sqrt(i.to_f32())
+    let a: f32 = i.to_f32() * GOLDEN
+    let sc = std.f32.sin_cos(a)
+    run[i * 4] = x
+    run[i * 4 + 1] = y
+    run[i * 4 + 2] = r * sc.1
+    run[i * 4 + 3] = r * sc.0
+}
+
+/// Crowd radius grows slowly with the head count, so a bigger squad always looks bigger.
+pub fn crowd_radius(n: f32) -> f32 {
+    if n < 1.0 { return 0.05 }
+    std.f32.min(0.5, 0.05 * std.f32.pow(n, 0.18))
+}
+
+pub fn spacing(n: f32) -> f32 {
+    if n < 1.0 { return 0.05 }
+    crowd_radius(n) / std.f32.sqrt(n)
+}
+
+/// Change the squad size to `want`, seating new runners at the leader so they burst outward.
+pub fn resize(mut hdr: [f32], mut run: [f32], want: f32) {
+    let cap: f32 = (run.len() / 4).to_f32()
+    let target: f32 = want
+    if target > cap {
+        target = cap
+        hdr[H_CAP_HIT] = 1.0
+    }
+    if target < 0.0 { target = 0.0 }
+    let old: u64 = hdr[H_N].to_u64()
+    let new: u64 = target.to_u64()
+    if new > old {
+        let lx: f32 = hdr[H_LX]
+        for i in old..new {
+            seat(mut run, i, lx, PY)
+        }
+        hdr[H_GAINED] = hdr[H_GAINED] + (new - old).to_f32()
+    } else {
+        hdr[H_LOST] = hdr[H_LOST] + (old - new).to_f32()
+    }
+    hdr[H_N] = new.to_f32()
+    if hdr[H_N] > hdr[H_PEAK] { hdr[H_PEAK] = hdr[H_N] }
+    if new == 0 { hdr[H_STATE] = 1.0 }
+}
+
+@export("g_init")
+pub fn g_init(mut hdr: [f32], mut run: [f32], mut rng: [u32], seed: u32, start: u32, mode: u32) -> u32 {
+    for i in 0..hdr.len() {
+        hdr[i] = 0.0
+    }
+    rng[0] = seed
+    hdr[H_STAGE] = 1.0
+    hdr[H_MODE] = mode.to_f32()
+    hdr[H_GATE_T] = 1.5
+    hdr[H_SPAWN_T] = 3.0
+    resize(mut hdr, mut run, start.to_f32())
+    hdr[H_GAINED] = 0.0
+    hdr[H_STATE] = 0.0
+    start
+}
+
+pub fn add_gate(mut hdr: [f32], mut gat: [f32], x: f32, op: f32, val: f32, pair: f32) {
+    let g: u64 = hdr[H_GATES].to_u64()
+    if (g + 1) * 8 > gat.len() { return }
+    let b: u64 = g * 8
+    gat[b] = x
+    gat[b + 1] = 1.75
+    gat[b + 2] = 0.47
+    gat[b + 3] = op
+    gat[b + 4] = val
+    gat[b + 5] = 0.0
+    gat[b + 6] = pair
+    gat[b + 7] = 0.0
+    hdr[H_GATES] = (g + 1).to_f32()
+}
+
+/// A pair of gates: one clearly better than the other, on a random side.
+pub fn spawn_gates(mut hdr: [f32], mut gat: [f32], mut rng: [u32]) {
+    let stage: f32 = hdr[H_STAGE]
+    let mode: f32 = hdr[H_MODE]
+    let pair: f32 = hdr[H_PAIR] + 1.0
+    hdr[H_PAIR] = pair
+    let good_op: f32 = 1.0
+    let good_val: f32 = 2.0
+    if mode > 0.5 {
+        good_val = 10.0
+        if stage > 2.5 { good_val = 100.0 }
+    } else {
+        if stage > 1.5 { good_val = 3.0 }
+        if stage > 2.5 { good_val = 5.0 }
+        if stage > 3.5 { good_val = 10.0 }
+    }
+    let pick: f32 = rnd(mut rng)
+    let bad_op: f32 = 0.0
+    let bad_val: f32 = std.f32.floor(5.0 * stage * stage)
+    if pick > 0.4 {
+        bad_op = 2.0
+        bad_val = std.f32.floor(std.f32.max(3.0, hdr[H_N] * 0.3))
+    }
+    if pick > 0.75 {
+        bad_op = 3.0
+        bad_val = 2.0
+    }
+    // The first gate of a run is always a gift, so nobody loses at the door.
+    if pair < 1.5 {
+        bad_op = 0.0
+        bad_val = 3.0
+    }
+    if rnd(mut rng) < 0.5 {
+        add_gate(mut hdr, mut gat, -0.5, good_op, good_val, pair)
+        add_gate(mut hdr, mut gat, 0.5, bad_op, bad_val, pair)
+    } else {
+        add_gate(mut hdr, mut gat, -0.5, bad_op, bad_val, pair)
+        add_gate(mut hdr, mut gat, 0.5, good_op, good_val, pair)
+    }
+}
+
+pub fn apply_gate(mut hdr: [f32], mut run: [f32], op: f32, val: f32) {
+    let n: f32 = hdr[H_N]
+    let want: f32 = n
+    if op < 0.5 {
+        want = n + val
+    } else if op < 1.5 {
+        want = n * val
+    } else if op < 2.5 {
+        want = n - val
+    } else {
+        want = std.f32.floor(n / val)
+    }
+    if want < 1.0 { want = 1.0 }
+    hdr[H_FX_OP] = op
+    hdr[H_FX_VAL] = val
+    hdr[H_FX_T] = 1.0
+    resize(mut hdr, mut run, want)
+}
+
+pub fn spawn_wave(mut hdr: [f32], mut ene: [f32], mut rng: [u32]) {
+    let n: f32 = hdr[H_N]
+    let stage: f32 = hdr[H_STAGE]
+    let strength: f32 = std.f32.max(2.0, n * (0.22 + 0.04 * stage))
+    let count: f32 = std.f32.min(strength, 1400.0)
+    let hp: f32 = strength / count
+    let e: u64 = hdr[H_ENEMIES].to_u64()
+    let cap: u64 = ene.len() / 4
+    let cx: f32 = (rnd(mut rng) * 2.0 - 1.0) * 0.6
+    let spread: f32 = std.f32.min(0.85, 0.08 + 0.02 * std.f32.sqrt(count))
+    let k: u64 = count.to_u64()
+    for i in 0..k {
+        if e >= cap { break }
+        let a: f32 = rnd(mut rng) * std.f32.TAU
+        let r: f32 = std.f32.sqrt(rnd(mut rng)) * spread
+        let sc = std.f32.sin_cos(a)
+        let x: f32 = std.f32.clamp(cx + r * sc.1, -0.95, 0.95)
+        ene[e * 4] = x
+        ene[e * 4 + 1] = 1.85 + r * sc.0 * DEPTH + spread * DEPTH
+        ene[e * 4 + 2] = hp
+        ene[e * 4 + 3] = 0.0
+        e += 1
+    }
+    hdr[H_ENEMIES] = e.to_f32()
+}
+
+/// The squad fires a steady stream: up to 260 shots per volley-time, spread over every frame.
+pub fn fire(mut hdr: [f32], run: [f32], mut bul: [f32], mut rng: [u32], dt: f32) {
+    let n: u64 = hdr[H_N].to_u64()
+    if n == 0 { return }
+    let rate: f32 = std.num.min(n, 260).to_f32()
+    let dmg: f32 = std.f32.max(1.0, n.to_f32() * 0.055 / rate)
+    let budget: f32 = hdr[H_FIRE_T] + rate * dt / 0.09
+    let shots: u64 = budget.to_u64()
+    hdr[H_FIRE_T] = budget - shots.to_f32()
+    let b: u64 = hdr[H_BULLETS].to_u64()
+    let cap: u64 = bul.len() / 4
+    for i in 0..shots {
+        if b >= cap { break }
+        let j: u64 = (next(mut rng).to_u64() * n) >> 32
+        bul[b * 4] = run[j * 4]
+        bul[b * 4 + 1] = run[j * 4 + 1] + rnd(mut rng) * 2.4 * dt
+        bul[b * 4 + 2] = dmg
+        bul[b * 4 + 3] = 0.0
+        b += 1
+    }
+    hdr[H_BULLETS] = b.to_f32()
+}
+
+pub fn cell_of(x: f32, y: f32) -> u64 {
+    let fx: f32 = std.f32.clamp((x + 1.1) / 2.2, 0.0, 0.999)
+    let fy: f32 = std.f32.clamp((y + 0.1) / 2.2, 0.0, 0.999)
+    let cx: u64 = (fx * GX.to_f32()).to_u64()
+    let cy: u64 = (fy * GY.to_f32()).to_u64()
+    cy * GX + cx
+}
+
+/// One frame. Returns the squad size.
+@export("g_step")
+pub fn g_step(mut hdr: [f32], mut run: [f32], mut ene: [f32], mut bul: [f32], mut gat: [f32], mut grid: [u32], mut rng: [u32], dt: f32) -> u32 {
+    hdr[H_LOST] = 0.0
+    hdr[H_GAINED] = 0.0
+    if hdr[H_STATE] > 0.5 { return hdr[H_N].to_u32() }
+    hdr[H_TIME] = hdr[H_TIME] + dt
+    if hdr[H_FX_T] > 0.0 { hdr[H_FX_T] = hdr[H_FX_T] - dt }
+
+    // Leader follows the input.
+    let tx: f32 = std.f32.clamp(hdr[H_INPUT_X], -0.9, 0.9)
+    let lx: f32 = hdr[H_LX]
+    let step: f32 = 2.4 * dt
+    let dx: f32 = std.f32.clamp(tx - lx, -step, step)
+    lx = lx + dx
+    hdr[H_LX] = lx
+
+    // Gates scroll down and trigger at the squad line.
+    hdr[H_GATE_T] = hdr[H_GATE_T] - dt
+    if hdr[H_GATE_T] <= 0.0 && hdr[H_BOSS] < 0.5 {
+        spawn_gates(mut hdr, mut gat, mut rng)
+        hdr[H_GATE_T] = 6.5
+    }
+    let g: u64 = hdr[H_GATES].to_u64()
+    let gi: u64 = 0
+    while gi < g {
+        let b: u64 = gi * 8
+        gat[b + 1] = gat[b + 1] - 0.36 * dt
+        if gat[b + 5] < 0.5 && gat[b + 1] <= PY {
+            let hit: bool = std.f32.max(gat[b] - lx, lx - gat[b]) < gat[b + 2]
+            if hit {
+                let pair: f32 = gat[b + 6]
+                for k in 0..g {
+                    if gat[k * 8 + 6] == pair { gat[k * 8 + 5] = 1.0 }
+                }
+                gat[b + 5] = 2.0
+                apply_gate(mut hdr, mut run, gat[b + 3], gat[b + 4])
+                hdr[H_GATES_DONE] = hdr[H_GATES_DONE] + 1.0
+            }
+        }
+        if gat[b + 1] < -0.25 {
+            let last: u64 = (g - 1) * 8
+            for k in 0..8 {
+                gat[b + k] = gat[last + k]
+            }
+            g -= 1
+        } else {
+            gi += 1
+        }
+    }
+    hdr[H_GATES] = g.to_f32()
+
+    // Boss arrives after three gate pairs.
+    if hdr[H_BOSS] < 0.5 && hdr[H_GATES_DONE] >= 3.0 && g == 0 {
+        hdr[H_BOSS] = 1.0
+        hdr[H_BOSS_X] = 0.0
+        hdr[H_BOSS_Y] = 1.9
+        hdr[H_BOSS_HP] = std.f32.max(30.0, hdr[H_N] * 3.2)
+        hdr[H_BOSS_MAX] = hdr[H_BOSS_HP]
+    }
+
+    // Robot waves.
+    hdr[H_SPAWN_T] = hdr[H_SPAWN_T] - dt
+    if hdr[H_SPAWN_T] <= 0.0 {
+        spawn_wave(mut hdr, mut ene, mut rng)
+        hdr[H_SPAWN_T] = 2.6
+    }
+
+    // Squad: every runner eases toward its seat around the leader.
+    let n: u64 = hdr[H_N].to_u64()
+    let c: f32 = spacing(n.to_f32())
+    let radius: f32 = crowd_radius(n.to_f32()) + 0.012
+    hdr[H_RADIUS] = radius
+    let ease: f32 = std.f32.min(1.0, dt * 9.0)
+    for i in 0..n {
+        let b: u64 = i * 4
+        let sx: f32 = lx + c * run[b + 2]
+        let sy: f32 = PY + c * run[b + 3] * DEPTH
+        run[b] = run[b] + (sx - run[b]) * ease
+        run[b + 1] = run[b + 1] + (sy - run[b + 1]) * ease
+    }
+
+    // Shooting.
+    fire(mut hdr, run, mut bul, mut rng, dt)
+
+    // Enemies march, bite the crowd, and get binned into the grid.
+    let cells: u64 = GX * GY
+    for i in 0..cells {
+        grid[i] = 0
+    }
+    let e: u64 = hdr[H_ENEMIES].to_u64()
+    let speed: f32 = 0.30 + 0.02 * hdr[H_STAGE]
+    let bite: f32 = 0.0
+    let ei: u64 = 0
+    while ei < e {
+        let b: u64 = ei * 4
+        let ex: f32 = ene[b]
+        let ey: f32 = ene[b + 1] - speed * dt
+        if ey < 1.0 {
+            ex = ex + std.f32.clamp(lx - ex, -0.22 * dt, 0.22 * dt)
+        }
+        ene[b] = ex
+        ene[b + 1] = ey
+        let ddx: f32 = ex - lx
+        let ddy: f32 = (ey - PY) / DEPTH
+        let reach: f32 = radius + 0.02
+        let gone: bool = false
+        if ddx * ddx + ddy * ddy < reach * reach {
+            bite = bite + std.f32.ceil(ene[b + 2])
+            gone = true
+        }
+        if ey < -0.15 { gone = true }
+        if gone {
+            let last: u64 = (e - 1) * 4
+            ene[b] = ene[last]
+            ene[b + 1] = ene[last + 1]
+            ene[b + 2] = ene[last + 2]
+            ene[b + 3] = ene[last + 3]
+            e -= 1
+        } else {
+            ei += 1
+        }
+    }
+    for i in 0..e {
+        let cell: u64 = cell_of(ene[i * 4], ene[i * 4 + 1])
+        grid[cells + i] = grid[cell]
+        grid[cell] = (i + 1).to_u32()
+    }
+
+    // Shots fly up and hit the first robot in reach.
+    let nb: u64 = hdr[H_BULLETS].to_u64()
+    let boss_on: bool = hdr[H_BOSS] > 0.5
+    let bx: f32 = hdr[H_BOSS_X]
+    let by: f32 = hdr[H_BOSS_Y]
+    let kills: f32 = 0.0
+    let bi: u64 = 0
+    while bi < nb {
+        let b: u64 = bi * 4
+        let x: f32 = bul[b]
+        let y: f32 = bul[b + 1] + 2.4 * dt
+        bul[b + 1] = y
+        let dead: bool = y > 1.95
+        if !dead && boss_on {
+            if std.f32.max(x - bx, bx - x) < 0.2 && std.f32.max(y - by, by - y) < 0.13 {
+                hdr[H_BOSS_HP] = hdr[H_BOSS_HP] - bul[b + 2]
+                dead = true
+            }
+        }
+        if !dead {
+            let cell: u64 = cell_of(x, y)
+            let cx: u64 = cell % GX
+            let cy: u64 = cell / GX
+            let x0: u64 = if cx > 0 { cx - 1 } else { cx }
+            let x1: u64 = if cx + 1 < GX { cx + 1 } else { cx }
+            let y1: u64 = if cy + 1 < GY { cy + 1 } else { cy }
+            let yy: u64 = cy
+            while yy <= y1 && !dead {
+                let xx: u64 = x0
+                while xx <= x1 && !dead {
+                    let link: u32 = grid[yy * GX + xx]
+                    while link != 0 && !dead {
+                        let k: u64 = link.to_u64() - 1
+                        let hp: f32 = ene[k * 4 + 2]
+                        if hp > 0.0 {
+                            let ax: f32 = ene[k * 4] - x
+                            let ay: f32 = ene[k * 4 + 1] - y
+                            if ax * ax + ay * ay < 0.0009 {
+                                hp = hp - bul[b + 2]
+                                ene[k * 4 + 2] = hp
+                                if hp <= 0.0 { kills = kills + 1.0 }
+                                dead = true
+                            }
+                        }
+                        link = grid[cells + k]
+                    }
+                    xx += 1
+                }
+                yy += 1
+            }
+        }
+        if dead {
+            let last: u64 = (nb - 1) * 4
+            bul[b] = bul[last]
+            bul[b + 1] = bul[last + 1]
+            bul[b + 2] = bul[last + 2]
+            bul[b + 3] = bul[last + 3]
+            nb -= 1
+        } else {
+            bi += 1
+        }
+    }
+    hdr[H_BULLETS] = nb.to_f32()
+    hdr[H_KILLS] = hdr[H_KILLS] + kills
+
+    // Sweep out the robots that were shot down.
+    let si: u64 = 0
+    while si < e {
+        if ene[si * 4 + 2] <= 0.0 {
+            let last: u64 = (e - 1) * 4
+            ene[si * 4] = ene[last]
+            ene[si * 4 + 1] = ene[last + 1]
+            ene[si * 4 + 2] = ene[last + 2]
+            ene[si * 4 + 3] = ene[last + 3]
+            e -= 1
+        } else {
+            si += 1
+        }
+    }
+    hdr[H_ENEMIES] = e.to_f32()
+
+    // Boss: walks at the squad; beat it before it lands.
+    if boss_on {
+        by = by - 0.085 * dt
+        bx = bx + std.f32.clamp(lx - bx, -0.25 * dt, 0.25 * dt)
+        hdr[H_BOSS_X] = bx
+        hdr[H_BOSS_Y] = by
+        if hdr[H_BOSS_HP] <= 0.0 {
+            hdr[H_BOSS] = 0.0
+            hdr[H_BOSS_KILLS] = hdr[H_BOSS_KILLS] + 1.0
+            hdr[H_STAGE] = hdr[H_STAGE] + 1.0
+            hdr[H_GATES_DONE] = 0.0
+            hdr[H_GATE_T] = 1.2
+            hdr[H_FX_OP] = 9.0
+            hdr[H_FX_T] = 1.4
+        } else if by < PY + radius * DEPTH + 0.06 {
+            bite = bite + std.f32.ceil(hdr[H_BOSS_HP])
+            hdr[H_BOSS] = 0.0
+            hdr[H_STAGE] = hdr[H_STAGE] + 1.0
+            hdr[H_GATES_DONE] = 0.0
+            hdr[H_GATE_T] = 1.2
+        }
+    }
+
+    if bite > 0.0 {
+        resize(mut hdr, mut run, hdr[H_N] - bite)
+    }
+    hdr[H_N].to_u32()
+}
+
+@export("g_root")
+pub fn root(flag: u32) -> u32 {
+    flag
+}
+
+test "a gate multiplies the squad" {
+    let hdr: Vec<f32> = Vec.filled(64, 0.0)
+    let run: Vec<f32> = Vec.filled(4000, 0.0)
+    let rng: Vec<u32> = Vec.filled(1, 7)
+    let n = g_init(mut hdr, mut run, mut rng, 7, 5, 0)
+    assert n == 5
+    apply_gate(mut hdr, mut run, 1.0, 10.0)
+    assert hdr[H_N] == 50.0
+    apply_gate(mut hdr, mut run, 2.0, 80.0)
+    assert hdr[H_N] == 1.0
+}
+
+test "the squad cannot outgrow its buffer" {
+    let hdr: Vec<f32> = Vec.filled(64, 0.0)
+    let run: Vec<f32> = Vec.filled(400, 0.0)
+    let rng: Vec<u32> = Vec.filled(1, 7)
+    let _ = g_init(mut hdr, mut run, mut rng, 7, 5, 0)
+    apply_gate(mut hdr, mut run, 1.0, 1000.0)
+    assert hdr[H_N] == 100.0
+    assert hdr[H_CAP_HIT] == 1.0
+}
+
+test "a full run stays in bounds" {
+    let hdr: Vec<f32> = Vec.filled(64, 0.0)
+    let run: Vec<f32> = Vec.filled(400000, 0.0)
+    let ene: Vec<f32> = Vec.filled(80000, 0.0)
+    let bul: Vec<f32> = Vec.filled(80000, 0.0)
+    let gat: Vec<f32> = Vec.filled(128, 0.0)
+    let grid: Vec<u32> = Vec.filled(GX * GY + 20000, 0)
+    let rng: Vec<u32> = Vec.filled(1, 99)
+    let _ = g_init(mut hdr, mut run, mut rng, 99, 3, 0)
+    for f in 0..3000 {
+        hdr[H_INPUT_X] = if (f / 200) % 2 == 0 { -0.5 } else { 0.5 }
+        let _ = g_step(mut hdr, mut run, mut ene, mut bul, mut gat, mut grid, mut rng, 0.016)
+    }
+    assert hdr[H_TIME] > 1.0
+    assert hdr[H_ENEMIES] <= 20000.0
+}
