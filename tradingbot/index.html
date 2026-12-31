@@ -329,7 +329,9 @@ $("more").addEventListener("click",function(){shown+=12;drawFeed()});
 function draw(){drawStatus();drawBoard();drawChart();drawHoldings();drawFeed()}
 function load(){
   if(demo){state=demoState();$("demo").classList.add("on");draw();return}
-  fetch("data/state.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(s){
+  // Read straight from the repository: score updates pushed by the workflow may not rebuild the site.
+  var get=function(u){return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})};
+  get("https://raw.githubusercontent.com/SilverbackMack/aiwithzeph/main/tradingbot/data/state.json").catch(function(){return get("data/state.json?t="+Date.now())}).then(function(s){
     if(state&&state.updated===s.updated)return;state=s;draw()}).catch(function(){
     if(!state)$("statustext").textContent="Could not load the score. Try again shortly."});
 }
