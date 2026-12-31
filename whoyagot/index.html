@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Who Ya Got? · The draft game that settles the argument · AI with Zeph</title>
+<meta name="description" content="Draft a team of movie villains, action heroes, game legends, cartoons or wild animals. Your friend drafts theirs. Zeph calls the showdown and hands you a result card to share. Free, in your browser.">
+<meta property="og:title" content="Who Ya Got? The draft game that settles the argument">
+<meta property="og:description" content="You draft four. Your friend drafts four. Zeph the robot calls the showdown. Free, no download.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aiwithzeph.com/whoyagot/">
+<meta name="theme-color" content="#e9ecf3">
+<link rel="icon" href="../img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112..125,600..800&family=Instrument+Serif:ital@1&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --pearl:#e9ecf3; --shell:#f8f9fc; --ink:#0b1020; --mute:#454d68; --line:#cfd5e3;
+  --glass:#0b1020; --on-glass:#eef1f8; --on-glass-mute:#b4bdd4;
+  --orange:#ff5a1f; --orange-deep:#b83a0c; --blue:#2450d8; --blue-soft:#9db4ff;
+  --display:"Archivo","Arial Narrow",Arial,sans-serif;
+  --serif:"Instrument Serif",Georgia,serif;
+  --body:"Manrope","Segoe UI",system-ui,sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --visor:polygon(0 18%,4% 0,96% 0,100% 18%,100% 82%,96% 100%,4% 100%,0 82%);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;color:var(--ink);font:400 16px/1.5 var(--body);
+  background-color:var(--pearl);
+  background-image:linear-gradient(rgba(11,16,32,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(11,16,32,.055) 1px,transparent 1px);
+  background-size:36px 36px;background-attachment:fixed}
+::selection{background:var(--orange);color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:980px;margin:0 auto;padding:18px 18px calc(40px + env(safe-area-inset-bottom))}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.mark{font:800 20px/1 var(--display);font-stretch:125%;letter-spacing:.02em;text-transform:uppercase;text-decoration:none;color:var(--ink)}
+.mark i{font:italic 400 26px/1 var(--serif);color:var(--orange-deep);text-transform:none;letter-spacing:0;margin-left:.12em}
+.home{font:600 14px var(--body);color:var(--mute);text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:1px}
+.home:hover{color:var(--ink);border-color:var(--ink)}
+
+.screen{display:none}
+.screen.on{display:block;animation:in .5s var(--ease)}
+@keyframes in{from{opacity:.4;clip-path:inset(0 0 100% 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+
+h1{font:800 clamp(52px,13vw,112px)/.88 var(--display);font-stretch:125%;letter-spacing:-.02em;text-transform:uppercase;margin:0;text-wrap:balance}
+h1 i{display:inline-block;font:italic 400 1.02em/.8 var(--serif);text-transform:none;color:var(--orange-deep);letter-spacing:-.01em;transform:rotate(-4deg);transform-origin:left bottom}
+h2{font:800 clamp(24px,5.4vw,38px)/1 var(--display);font-stretch:120%;text-transform:uppercase;margin:0;text-wrap:balance}
+.lede{font-size:clamp(17px,2.4vw,20px);max-width:36ch;margin:18px 0 0;color:var(--ink)}
+.label{font:700 13px/1 var(--display);font-stretch:118%;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+
+/* Zeph visor */
+.zeph{display:flex;align-items:center;gap:14px}
+.visor{flex:none;width:112px;aspect-ratio:2.5;background:var(--glass);clip-path:var(--visor);position:relative;display:grid;place-items:center}
+.visor::before,.visor::after{content:"";position:absolute;top:24%;width:15%;aspect-ratio:1;border-radius:50%;background:var(--orange);animation:blink 4.2s infinite}
+.visor::before{left:24%}.visor::after{right:24%}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.08)}}
+.mouth{position:absolute;bottom:17%;display:flex;gap:3px;align-items:center;height:22%}
+.mouth b{width:4px;height:3px;border-radius:2px;background:var(--on-glass)}
+.talk .mouth b{animation:yap .32s ease-in-out infinite alternate}
+.talk .mouth b:nth-child(2){animation-delay:.08s}.talk .mouth b:nth-child(3){animation-delay:.16s}
+.talk .mouth b:nth-child(4){animation-delay:.05s}.talk .mouth b:nth-child(5){animation-delay:.12s}
+@keyframes yap{from{height:3px}to{height:100%}}
+.say{font:600 17px/1.35 var(--body);min-height:2.7em;margin:0;text-wrap:pretty}
+
+/* setup */
+.hero{display:grid;gap:26px}
+@media(min-width:800px){.hero{grid-template-columns:1.15fr .85fr;gap:0 44px;grid-template-rows:auto 1fr}.setup{grid-column:2;grid-row:1/3}.how{grid-column:1;grid-row:2;align-self:start}}
+.setup{background:var(--shell);border:1px solid var(--line);border-radius:6px;padding:22px;box-shadow:0 26px 50px -34px rgba(20,28,70,.5)}
+.field{display:grid;gap:8px;margin-bottom:18px}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=text]{width:100%;min-width:0;padding:13px 12px;border:1.5px solid var(--line);border-radius:4px;background:#fff;font-weight:600;caret-color:var(--orange)}
+input[type=text]::placeholder{color:#5d6580;font-weight:400}
+input.a:focus{border-color:var(--orange)}input.b:focus{border-color:var(--blue)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:12px 8px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--on-glass)}
+.cats{display:grid;gap:8px}
+.cat{display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:left;padding:13px 14px;border:1.5px solid var(--line);border-radius:4px;background:#fff;transition:border-color .2s,transform .3s var(--ease)}
+.cat:hover{border-color:var(--ink);transform:translateX(3px)}
+.cat strong{font:700 16px/1.1 var(--display);font-stretch:115%;text-transform:uppercase}
+.cat span{font-size:14px;color:var(--mute);text-align:right}
+.cat[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--on-glass)}
+.cat[aria-pressed=true] span{color:var(--on-glass-mute)}
+.go{width:100%;border:0;background:var(--orange);color:var(--ink);padding:17px 18px;font:800 18px/1 var(--display);font-stretch:122%;letter-spacing:.03em;text-transform:uppercase;clip-path:var(--visor);transition:transform .3s var(--ease),filter .2s}
+.go:hover{transform:translateY(-2px);filter:brightness(1.07)}
+.go:active{transform:translateY(1px)}
+.go.dark{background:var(--ink);color:var(--on-glass)}
+.go.ghost{background:transparent;color:var(--ink);clip-path:none;border:1.5px solid var(--ink);border-radius:4px}
+.how{display:grid;gap:10px;margin:8px 0 0;padding:0;list-style:none;counter-reset:s;max-width:54ch}
+.how li{counter-increment:s;display:grid;grid-template-columns:2.2em 1fr;align-items:baseline}
+.how li::before{content:counter(s);font:italic 400 28px/1 var(--serif);color:var(--orange-deep)}
+
+/* draft */
+.turn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.turn h2 em{font-style:normal}
+.A{color:var(--orange-deep)}.B{color:var(--blue)}
+.pool{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.pool{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.pool{grid-template-columns:repeat(4,1fr)}}
+.pick{position:relative;text-align:left;background:var(--shell);border:1.5px solid var(--line);border-radius:5px;padding:12px 12px 11px;display:grid;gap:9px;transition:transform .3s var(--ease),border-color .2s,box-shadow .3s var(--ease)}
+.pick:not(:disabled):hover{transform:translateY(-3px);border-color:var(--ink);box-shadow:0 16px 26px -18px rgba(20,28,70,.6)}
+.pick strong{font:700 15.5px/1.12 var(--display);font-stretch:114%;text-transform:uppercase;min-height:2.24em;overflow-wrap:anywhere}
+.stats{display:grid;gap:4px}
+.st{display:grid;grid-template-columns:4.1em 1fr 1.3em;align-items:center;gap:6px;font:600 12px/1 var(--body);color:var(--mute);font-variant-numeric:tabular-nums}
+.st u{height:6px;background:#dde1ec;border-radius:3px;overflow:hidden;text-decoration:none}
+.st u b{display:block;height:100%;background:var(--ink);border-radius:3px}
+.st span:last-child{text-align:right;color:var(--ink)}
+.pick:disabled{cursor:default;color:var(--on-glass)}
+.pick.tA{background:var(--orange-deep);border-color:var(--orange-deep)}
+.pick.tB{background:var(--blue);border-color:var(--blue)}
+.pick:disabled .st,.pick:disabled .st span:last-child{color:rgba(255,255,255,.86)}
+.pick:disabled .st u{background:rgba(255,255,255,.28)}.pick:disabled .st u b{background:#fff}
+.pick .tag{position:absolute;top:-9px;right:8px;background:var(--ink);color:var(--on-glass);font:700 11px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:4px 7px;border-radius:3px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick.pop{animation:pop .45s var(--ease)}
+@keyframes pop{from{transform:scale(.9);filter:brightness(1.5)}to{transform:none;filter:none}}
+.rosters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.roster{background:var(--glass);color:var(--on-glass);border-radius:5px;padding:13px 14px}
+.roster h3{margin:0 0 8px;font:800 14px/1.1 var(--display);font-stretch:118%;text-transform:uppercase;letter-spacing:.04em;overflow-wrap:anywhere}
+.roster.rA h3{color:#ff9466}.roster.rB h3{color:var(--blue-soft)}
+.roster ol{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-weight:600;font-size:14.5px}
+.roster li.empty{color:#7b85a3;font-weight:400}
+.zbar{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+
+/* showdown */
+.arena{background:var(--glass);color:var(--on-glass);padding:clamp(22px,5vw,40px) clamp(18px,5vw,44px);border-radius:8px;box-shadow:0 40px 70px -44px rgba(11,16,32,.85)}
+.arena .label{color:var(--on-glass-mute)}
+.arena h2{font-size:clamp(30px,7.4vw,58px);margin:10px 0 6px;line-height:.95}
+.intro{font:italic 400 clamp(20px,3.6vw,27px)/1.2 var(--serif);color:#ffb08e;margin:0 0 24px;max-width:30ch}
+.bars{display:grid;gap:14px;margin:0 0 22px}
+.bar{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline}
+.bar .nm{font:700 15px/1.1 var(--display);font-stretch:116%;text-transform:uppercase;letter-spacing:.03em;overflow-wrap:anywhere}
+.bar .sc{font:800 22px/1 var(--display);font-variant-numeric:tabular-nums}
+.bar .tr{grid-column:1/-1;height:14px;background:rgba(255,255,255,.12);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,0 100%)}
+.bar .tr b{display:block;height:100%;width:0;transition:width 1.3s var(--ease)}
+.bar.bA .tr b{background:var(--orange)}.bar.bB .tr b{background:#6f8dff}
+.bar.win .nm::after{content:" wins the round";font:italic 400 17px/1 var(--serif);text-transform:none;letter-spacing:0;color:#ffb08e}
+.arena .zeph{align-items:flex-start;margin-bottom:22px}
+.arena .visor{background:var(--pearl)}.arena .mouth b{background:var(--ink)}
+.arena .say{color:var(--on-glass);min-height:5.4em}
+.tally{display:flex;gap:8px;margin-top:18px;align-items:center;justify-content:center;font:700 13px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--on-glass-mute)}
+.tally i{width:26px;height:8px;background:rgba(255,255,255,.16);clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,4px 100%,0 50%)}
+.tally i.wA{background:var(--orange)}.tally i.wB{background:#6f8dff}
+
+/* result */
+.res{display:grid;gap:26px;align-items:start}
+@media(min-width:800px){.res{grid-template-columns:minmax(0,430px) 1fr;gap:40px}}
+#card{width:100%;height:auto;display:block;border-radius:6px;box-shadow:0 36px 60px -36px rgba(11,16,32,.7)}
+.acts{display:grid;gap:10px;max-width:400px}
+.note{font-size:14.5px;color:var(--mute);margin:4px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));translate:-50% 0;background:var(--ink);color:var(--on-glass);padding:11px 16px;border-radius:4px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+footer{margin-top:44px;font-size:14px;color:var(--mute);max-width:70ch}
+footer a{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="mark" href="./">Who Ya <i>Got?</i></a>
+    <a class="home" href="/">AI with Zeph</a>
+  </header>
+
+  <main>
+  <!-- SETUP -->
+  <section class="screen on" id="s-setup">
+    <div class="hero">
+      <div>
+        <h1>Who ya <i>got?</i></h1>
+        <p class="lede">You draft four. Your friend drafts four. Zeph the robot calls the showdown, and somebody has to live with the result.</p>
+      </div>
+      <form class="setup" id="setup" autocomplete="off">
+        <div class="field">
+          <span class="label" id="l-mode">Who is playing</span>
+          <div class="seg" role="group" aria-labelledby="l-mode">
+            <button type="button" data-mode="2" aria-pressed="true">Two of us</button>
+            <button type="button" data-mode="1" aria-pressed="false">Me vs Zeph</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Team names</span>
+          <div class="names">
+            <input class="a" id="nA" type="text" maxlength="14" placeholder="Player 1" aria-label="Player 1 name">
+            <input class="b" id="nB" type="text" maxlength="14" placeholder="Player 2" aria-label="Player 2 name">
+          </div>
+        </div>
+        <div class="field">
+          <span class="label" id="l-cat">Draft from</span>
+          <div class="cats" id="cats" role="group" aria-labelledby="l-cat"></div>
+        </div>
+        <button class="go" type="submit">Start the draft</button>
+      </form>
+      <ol class="how">
+        <li>Take turns picking from the same pool of twelve.</li>
+        <li>Three surprise challenges decide it. Nobody knows them while drafting.</li>
+        <li>Share the result card and let the group chat argue.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- DRAFT -->
+  <section class="screen" id="s-draft">
+    <div class="turn">
+      <h2 id="turn" aria-live="polite"></h2>
+      <span class="label" id="count"></span>
+    </div>
+    <div class="pool" id="pool"></div>
+    <div class="rosters">
+      <div class="roster rA"><h3 id="rAn"></h3><ol id="rA"></ol></div>
+      <div class="roster rB"><h3 id="rBn"></h3><ol id="rB"></ol></div>
+    </div>
+    <div class="zeph zbar">
+      <div class="visor" id="v-draft"><div class="mouth"><b></b><b></b><b></b><b></b><b></b></div></div>
+      <p class="say" id="say-draft"></p>
+    </div>
+  </section>
+
+  <!-- SHOWDOWN -->
+  <section class="screen" id="s-show">
+    <div class="arena">
+      <span class="label" id="rd"></span>
+      <h2 id="ch"></h2>
+      <p class="intro" id="intro"></p>
+      <div class="bars">
+        <div class="bar bA" id="barA"><span class="nm"></span><span class="sc">0</span><div class="tr"><b></b></div></div>
+        <div class="bar bB" id="barB"><span class="nm"></span><span class="sc">0</span><div class="tr"><b></b></div></div>
+      </div>
+      <div class="zeph">
+        <div class="visor" id="v-show"><div class="mouth"><b></b><b></b><b></b><b></b><b></b></div></div>
+        <p class="say" id="say-show" aria-live="polite"></p>
+      </div>
+      <button class="go" id="next" type="button">Next round</button>
+      <div class="tally" id="tally"></div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen" id="s-result">
+    <div class="res">
+      <canvas id="card" width="1080" height="1350" role="img" aria-label="Result card"></canvas>
+      <div>
+        <h2 id="verdict"></h2>
+        <p class="lede" id="final" style="margin:12px 0 22px"></p>
+        <div class="acts">
+          <button class="go" id="share" type="button">Share the result</button>
+          <button class="go dark" id="link" type="button">Copy the replay link</button>
+          <button class="go ghost" id="again" type="button">Draft again</button>
+        </div>
+        <p class="note">The replay link shows your friend the exact same showdown, round by round.</p>
+      </div>
+    </div>
+  </section>
+  </main>
+
+  <footer>
+    <p>Who Ya Got? is a free fan game made with Claude for <a href="/">AI with Zeph</a>. The rules run in <a href="game.blood">Blood</a>, a new programming language, inside your browser. Zeph's lines were written by AI ahead of time, so nothing you type leaves your browser. Character names belong to their owners and are used for commentary and parody only. This game is not linked to or endorsed by any film studio, game publisher or TV network.</p>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+const D = window.WYG_DATA, $ = id => document.getElementById(id);
+const STAT = ['Muscle', 'Brains', 'Style', 'Chaos'];
+const ORDER = ['A','B','B','A','A','B','B','A'];
+const S = { mode: 2, cat: D.categories[0].id, names: {A:'Player 1', B:'Player 2'}, seed: 0, pool: [], picks: {A:[], B:[]}, rounds: [], r: 0 };
+
+// ---------- Blood module: every game decision is made in game.blood ----------
+const WASM_B64 = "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";
+const bytes = Uint8Array.from(atob(WASM_B64), ch => ch.charCodeAt(0));
+const ex = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
+if (ex.__wasm_call_ctors) ex.__wasm_call_ctors();
+const alloc = n => { const p = ex.blood_alloc(n, 16) >>> 0; if (!p) throw new Error('out of memory'); return p; };
+const MAXC = 64, NCH = D.challenges.length;
+const P = { rng: alloc(4), stats: alloc(MAXC * 16), pool: alloc(48), taken: alloc(48), picks: alloc(32), chal: alloc(NCH * 16), out: alloc(160) };
+const f32 = (p, n) => new Float32Array(ex.memory.buffer, p, n), u32 = (p, n) => new Uint32Array(ex.memory.buffer, p, n);
+f32(P.chal, NCH * 4).set(D.challenges.flatMap(c => c.w));
+let NC = 0;
+function loadStats(){ const c = cat(); NC = c.picks.length; f32(P.stats, NC * 4).set(c.picks.flatMap(p => p.slice(1, 5))); }
+const B = {
+  pool: seed => { ex.w_pool(P.rng, 1, P.pool, 12, seed >>> 0, NC); return Array.from(u32(P.pool, 12)); },
+  zeph: flags => { u32(P.taken, 12).set(flags); return ex.w_zeph(P.rng, 1, P.stats, NC * 4, P.pool, 12, P.taken, 12); },
+  match: (picks, seed) => { u32(P.picks, 8).set(picks); const champ = ex.w_match(P.rng, 1, P.stats, NC * 4, P.picks, 8, P.chal, NCH * 4, P.out, 40, seed >>> 0); return { champ, out: Array.from(f32(P.out, 40)) }; },
+};
+const pickOne = (arr, r) => arr[Math.floor(r() * arr.length)];
+const cat = () => D.categories.find(c => c.id === S.cat);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fill = (t, o) => t.replace(/\{(\w)\}/g, (_, k) => o[k]);
+
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); scrollTo({top: 0}); }
+
+// Zeph talks: type the line out and move his mouth while he does
+const timers = {};
+function say(where, text, done){
+  const p = $('say-' + where), v = $('v-' + where);
+  clearInterval(timers[where]);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce){ p.textContent = text; done && done(); return; }
+  let i = 0; p.textContent = ''; v.classList.add('talk');
+  timers[where] = setInterval(() => {
+    i += 2; p.textContent = text.slice(0, i);
+    if (i >= text.length){ clearInterval(timers[where]); v.classList.remove('talk'); done && done(); }
+  }, 22);
+}
+
+/* ---------- setup ---------- */
+const catsEl = $('cats');
+D.categories.forEach(c => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'cat'; b.dataset.cat = c.id;
+  b.setAttribute('aria-pressed', c.id === S.cat);
+  b.innerHTML = `<strong>${esc(c.name)}</strong><span>${esc(c.blurb)}</span>`;
+  catsEl.appendChild(b);
+});
+catsEl.addEventListener('click', e => {
+  const b = e.target.closest('.cat'); if (!b) return;
+  S.cat = b.dataset.cat;
+  catsEl.querySelectorAll('.cat').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+document.querySelector('.seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S.mode = +b.dataset.mode;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const nB = $('nB'); nB.disabled = S.mode === 1; nB.value = S.mode === 1 ? 'Zeph' : '';
+  $('nA').placeholder = S.mode === 1 ? 'Your name' : 'Player 1';
+});
+$('setup').addEventListener('submit', e => {
+  e.preventDefault();
+  S.names.A = $('nA').value.trim() || (S.mode === 1 ? 'You' : 'Player 1');
+  S.names.B = S.mode === 1 ? 'Zeph' : ($('nB').value.trim() || 'Player 2');
+  S.seed = (Math.random() * 2 ** 31) | 0;
+  startDraft();
+});
+
+/* ---------- draft ---------- */
+function startDraft(){
+  const c = cat();
+  loadStats();
+  S.pool = B.pool(S.seed);
+  S.picks = {A: [], B: []};
+  $('rAn').textContent = S.names.A; $('rBn').textContent = S.names.B;
+  const pool = $('pool'); pool.innerHTML = '';
+  S.pool.forEach(i => {
+    const p = c.picks[i], b = document.createElement('button');
+    b.type = 'button'; b.className = 'pick'; b.dataset.i = i;
+    b.innerHTML = `<strong>${esc(p[0])}</strong><div class="stats">` + STAT.map((s, k) =>
+      `<div class="st"><span>${s}</span><u><b style="width:${p[k + 1] * 10}%"></b></u><span>${p[k + 1]}</span></div>`).join('') + '</div>';
+    pool.appendChild(b);
+  });
+  show('s-draft'); drawDraft();
+  say('draft', `Welcome to the ${c.name} draft. Four picks each. You don't know the challenges yet, so pick a team that can handle anything.`);
+}
+$('pool').addEventListener('click', e => {
+  const b = e.target.closest('.pick'); if (!b || b.disabled) return;
+  const n = S.picks.A.length + S.picks.B.length, t = ORDER[n];
+  if (S.mode === 1 && t === 'B') return;
+  take(+b.dataset.i);
+});
+function take(i){
+  const n = S.picks.A.length + S.picks.B.length, t = ORDER[n], c = cat();
+  S.picks[t].push(i);
+  const b = $('pool').querySelector(`[data-i="${i}"]`);
+  b.disabled = true; b.classList.add('t' + t, 'pop');
+  b.insertAdjacentHTML('beforeend', `<span class="tag">${esc(S.names[t])}</span>`);
+  drawDraft();
+  if (n + 1 === 8){
+    say('draft', 'Draft is done. Teams are locked. Time to find out who chose well.', () => setTimeout(startShow, 900));
+    return;
+  }
+  const hot = pickOne(D.lines.draftHot, Math.random);
+  say('draft', `${S.names[t]} takes ${c.picks[i][0]}. ${hot}`);
+  if (S.mode === 1 && ORDER[n + 1] === 'B') setTimeout(zephPick, 1300);
+}
+function zephPick(){
+  const taken = new Set([...S.picks.A, ...S.picks.B]);
+  const slot = B.zeph(S.pool.map(i => taken.has(i) ? 1 : 0));
+  take(S.pool[slot]);
+}
+function drawDraft(){
+  const n = S.picks.A.length + S.picks.B.length, c = cat();
+  if (n < 8){
+    const t = ORDER[n];
+    $('turn').innerHTML = `<em class="${t}">${esc(S.names[t])}</em>, pick one`;
+    $('count').textContent = `Pick ${n + 1} of 8`;
+  } else { $('turn').textContent = 'Teams locked'; $('count').textContent = ''; }
+  for (const t of ['A', 'B']){
+    $('r' + t).innerHTML = [0, 1, 2, 3].map(k => S.picks[t][k] != null
+      ? `<li>${esc(c.picks[S.picks[t][k]][0])}</li>` : '<li class="empty">Open slot</li>').join('');
+  }
+}
+
+/* ---------- showdown ---------- */
+function simulate(){
+  const c = cat(), L = D.lines;
+  loadStats();
+  // Blood plays the match; the page only looks up the words it chose.
+  const { champ, out } = B.match([...S.picks.A, ...S.picks.B], (S.seed ^ 0x9E3779B9) >>> 0);
+  S.rounds = [0, 1, 2].map(n => {
+    const o = out.slice(n * 12, n * 12 + 12), ch = D.challenges[o[0]];
+    const win = o[4] ? 'B' : 'A', lose = o[4] ? 'A' : 'B';
+    const nm = { w: S.names[win], l: S.names[lose] };
+    const mvp = c.picks[o[5]], flop = c.picks[o[6]];
+    const tone = o[7] === 0 ? fill(L.blowout[o[8]], nm) : o[7] === 1 ? fill(L.close[o[8]], nm) : `${nm.w} takes the round.`;
+    const text = [tone, fill(L.mvp[o[9]], { n: mvp[0], q: mvp[5] }), fill(L.flop[o[10]], { n: flop[0], q: flop[6] })].join(' ');
+    return { ch, intro: ch.intro[o[1]], sa: o[2], sb: o[3], win, mvp: mvp[0], text };
+  });
+  S.wins = { A: out[36], B: out[37] };
+  S.champ = champ ? 'B' : 'A';
+  const nm = { w: S.names[S.champ], l: S.names[champ ? 'A' : 'B'] };
+  S.finalLine = fill((out[38] ? L.sweep : L.finalWin)[out[39]], nm);
+}
+function startShow(){ simulate(); S.r = 0; show('s-show'); playRound(); }
+function playRound(){
+  const R = S.rounds[S.r], btn = $('next');
+  $('rd').textContent = `Round ${S.r + 1} of 3`;
+  $('ch').textContent = R.ch.name; $('intro').textContent = R.intro;
+  btn.disabled = true; btn.style.visibility = 'hidden';
+  btn.textContent = S.r === 2 ? 'See the result' : 'Next round';
+  const max = Math.max(R.sa, R.sb) * 1.08;
+  for (const t of ['A', 'B']){
+    const el = $('bar' + t), sc = t === 'A' ? R.sa : R.sb;
+    el.classList.remove('win'); el.querySelector('.nm').textContent = S.names[t];
+    el.querySelector('.sc').textContent = '0';
+    const f = el.querySelector('.tr b'); f.style.transition = 'none'; f.style.width = '0'; f.offsetWidth; f.style.transition = '';
+    setTimeout(() => { f.style.width = (sc / max * 100) + '%'; count(el.querySelector('.sc'), sc); }, 500);
+  }
+  drawTally(S.r);
+  $('say-show').textContent = '';
+  setTimeout(() => {
+    $('bar' + R.win).classList.add('win'); drawTally(S.r + 1);
+    say('show', R.text, () => { btn.disabled = false; btn.style.visibility = ''; btn.focus({preventScroll: true}); });
+  }, 2000);
+}
+function count(el, to){ const t0 = performance.now(); (function f(t){ const k = Math.min(1, (t - t0) / 1300); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 4))); if (k < 1) requestAnimationFrame(f); })(t0); }
+function drawTally(done){
+  $('tally').innerHTML = S.rounds.map((R, i) => `<i class="${i < done ? 'w' + R.win : ''}"></i>`).join('');
+}
+$('next').addEventListener('click', () => { if (++S.r < 3) playRound(); else showResult(); });
+
+/* ---------- result ---------- */
+function showResult(){
+  const w = S.champ;
+  $('verdict').innerHTML = `<em class="${w}" style="font-style:normal">${esc(S.names[w])}</em> wins ${S.wins[w]}&ndash;${3 - S.wins[w]}`;
+  $('final').textContent = S.finalLine;
+  show('s-result');
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(drawCard);
+  history.replaceState(null, '', '#' + encode());
+}
+function fit(ctx, text, font, size, maxW){ do { ctx.font = font.replace('%', size); } while (ctx.measureText(text).width > maxW && (size -= 2) > 16); }
+function wrap(ctx, text, x, y, maxW, lh){
+  let line = ''; for (const w of text.split(' ')){ const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line){ ctx.fillText(line, x, y); y += lh; line = w; } else line = t; }
+  ctx.fillText(line, x, y); return y;
+}
+function drawCard(){
+  const cv = $('card'), x = cv.getContext('2d'), W = 1080, H = 1350, c = cat();
+  const DSP = '800 %px Archivo, Arial, sans-serif', SER = 'italic 400 %px "Instrument Serif", Georgia, serif', BOD = '600 %px Manrope, Arial, sans-serif';
+  if ('fontStretch' in x) x.fontStretch = 'expanded';
+  x.fillStyle = '#e9ecf3'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(11,16,32,.07)'; x.lineWidth = 2;
+  for (let i = 0; i <= W; i += 54){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
+  for (let j = 0; j <= H; j += 54){ x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
+  // title
+  x.fillStyle = '#0b1020'; x.textBaseline = 'alphabetic';
+  x.font = DSP.replace('%', 92); x.fillText('WHO YA', 64, 150);
+  const tw = x.measureText('WHO YA ').width;
+  x.fillStyle = '#b83a0c'; x.font = SER.replace('%', 124); x.fillText('Got?', 64 + tw, 150);
+  x.fillStyle = '#454d68'; x.font = DSP.replace('%', 30); x.fillText(c.name.toUpperCase() + ' DRAFT', 66, 205);
+  // score panel (visor shape)
+  const px = 54, py = 250, pw = W - 108, ph = 300, k = 44;
+  x.fillStyle = '#0b1020'; x.beginPath();
+  x.moveTo(px + k, py); x.lineTo(px + pw - k, py); x.lineTo(px + pw, py + k); x.lineTo(px + pw, py + ph - k);
+  x.lineTo(px + pw - k, py + ph); x.lineTo(px + k, py + ph); x.lineTo(px, py + ph - k); x.lineTo(px, py + k); x.closePath(); x.fill();
+  const half = pw / 2;
+  [['A', '#ff5a1f', px + half / 2 + 10], ['B', '#7f9bff', px + half + half / 2 - 10]].forEach(([t, col, cx]) => {
+    x.textAlign = 'center'; x.fillStyle = col;
+    fit(x, S.names[t].toUpperCase(), DSP, 46, half - 110); x.fillText(S.names[t].toUpperCase(), cx, py + 86);
+    x.fillStyle = '#eef1f8'; x.font = DSP.replace('%', 150); x.fillText(String(S.wins[t]), cx, py + 232);
+    if (t === S.champ){ x.fillStyle = '#ffb08e'; x.font = SER.replace('%', 44); x.fillText('winner', cx, py + 278); }
+  });
+  x.fillStyle = '#5a6382'; x.font = SER.replace('%', 70); x.fillText('vs', W / 2, py + 200);
+  // rosters
+  let y = 630;
+  [['A', '#b83a0c', 64], ['B', '#2450d8', W / 2 + 20]].forEach(([t, col, lx]) => {
+    x.textAlign = 'left'; x.fillStyle = col; x.font = DSP.replace('%', 26); x.fillText('TEAM ' + S.names[t].toUpperCase(), lx, y);
+    x.fillStyle = '#0b1020';
+    S.picks[t].forEach((i, n) => { const nm = c.picks[i][0]; fit(x, nm, BOD, 36, W / 2 - 100); x.fillText(nm, lx, y + 56 + n * 50); });
+  });
+  // rounds
+  y = 930; x.fillStyle = '#454d68'; x.font = DSP.replace('%', 26); x.fillText('THE THREE CHALLENGES', 64, y);
+  S.rounds.forEach((R, n) => {
+    const ry = y + 58 + n * 54;
+    x.fillStyle = R.win === 'A' ? '#ff5a1f' : '#2450d8'; x.fillRect(64, ry - 26, 14, 30);
+    x.fillStyle = '#0b1020'; fit(x, R.ch.name, BOD, 34, 620); x.fillText(R.ch.name, 96, ry);
+    x.textAlign = 'right'; x.fillStyle = R.win === 'A' ? '#b83a0c' : '#2450d8';
+    fit(x, S.names[R.win].toUpperCase(), DSP, 28, 280); x.fillText(S.names[R.win].toUpperCase(), W - 64, ry); x.textAlign = 'left';
+  });
+  // Zeph line + footer
+  x.fillStyle = '#0b1020'; x.font = SER.replace('%', 42);
+  wrap(x, '\u201C' + S.finalLine + '\u201D', 64, 1180, W - 128, 48);
+  x.fillStyle = '#0b1020'; x.fillRect(0, H - 76, W, 76);
+  x.fillStyle = '#eef1f8'; x.font = DSP.replace('%', 28); x.fillText('DRAFT YOURS FREE', 64, H - 28);
+  x.textAlign = 'right'; x.fillStyle = '#ff9466'; x.fillText('AIWITHZEPH.COM/WHOYAGOT', W - 64, H - 28); x.textAlign = 'left';
+}
+
+// replay link: category, seed, names and picks packed into the address
+function encode(){ return 'm=' + btoa(unescape(encodeURIComponent(JSON.stringify([S.cat, S.seed, S.names.A, S.names.B, S.picks.A, S.picks.B])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function decode(h){
+  try {
+    const [c, seed, a, b, pa, pb] = JSON.parse(decodeURIComponent(escape(atob(h.replace(/-/g, '+').replace(/_/g, '/')))));
+    const C = D.categories.find(x => x.id === c);
+    const ok = p => Array.isArray(p) && p.length === 4 && p.every(i => Number.isInteger(i) && i >= 0 && i < C.picks.length);
+    if (!C || !ok(pa) || !ok(pb) || new Set([...pa, ...pb]).size !== 8) return false;
+    S.cat = c; S.seed = seed | 0; S.names = { A: String(a).slice(0, 14) || 'Player 1', B: String(b).slice(0, 14) || 'Player 2' }; S.picks = { A: pa, B: pb };
+    return true;
+  } catch (e) { return false; }
+}
+const link = () => location.origin + location.pathname + '#' + encode();
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
+$('link').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(link()); toast('Replay link copied'); }
+  catch (e) { prompt('Copy this link', link()); }
+});
+$('share').addEventListener('click', () => {
+  $('card').toBlob(async blob => {
+    const file = new File([blob], 'who-ya-got.png', { type: 'image/png' });
+    const text = `${S.names[S.champ]} won our ${cat().name} draft ${S.wins[S.champ]}-${3 - S.wins[S.champ]}. Who ya got?`;
+    if (navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], text, url: link() }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'who-ya-got.png'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Result card saved');
+  }, 'image/png');
+});
+$('again').addEventListener('click', () => { history.replaceState(null, '', location.pathname); show('s-setup'); });
+
+// opened from a replay link: play the same showdown
+if (location.hash.startsWith('#m=') && decode(location.hash.slice(3))) startShow();
+window.WYG = S;
+})();
+</script>
+</body>
+</html>

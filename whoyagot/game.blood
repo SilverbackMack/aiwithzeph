@@ -1,0 +1,279 @@
+/// WHO YA GOT?: the draft game that settles the argument.
+/// Every decision in the game is made here, in Blood: which twelve go in the pool,
+/// what Zeph drafts, which three challenges come up, who wins each round, who the
+/// MVP and the flop are, and which commentary line Zeph reads.
+/// The browser page only shows the result. It holds the words; Blood holds the rules.
+///
+/// Buffers (all owned by the page, lent to every call):
+///   rng    [u32; 1]   random state (same seed = same match, so replay links work)
+///   stats  [f32]      4 floats per character: muscle, brains, style, chaos (1 to 10)
+///   pool   [u32]      the twelve character numbers on the draft board
+///   taken  [u32]      one flag per pool slot: 0 = free, 1 = drafted
+///   picks  [u32; 8]   team A's four character numbers, then team B's four
+///   chal   [f32]      4 floats per challenge: how much each stat counts (can be negative)
+///   out    [f32; 40]  the match report (see R_* and M_* below)
+namespace wyg
+
+pub const TEAM: u64 = 4
+pub const ROUNDS: u64 = 3
+pub const ROUND_SIZE: u64 = 12
+
+pub const R_CHALLENGE: u64 = 0
+pub const R_INTRO: u64 = 1
+pub const R_SCORE_A: u64 = 2
+pub const R_SCORE_B: u64 = 3
+pub const R_WINNER: u64 = 4
+pub const R_MVP: u64 = 5
+pub const R_FLOP: u64 = 6
+pub const R_TONE: u64 = 7
+pub const R_TONE_LINE: u64 = 8
+pub const R_MVP_LINE: u64 = 9
+pub const R_FLOP_LINE: u64 = 10
+
+pub const M_WINS_A: u64 = 36
+pub const M_WINS_B: u64 = 37
+pub const M_SWEEP: u64 = 38
+pub const M_FINAL_LINE: u64 = 39
+
+pub const TONE_BLOWOUT: f32 = 0.0
+pub const TONE_CLOSE: f32 = 1.0
+pub const TONE_PLAIN: f32 = 2.0
+
+/// Luck: each character can swing a round by up to this much either way.
+pub const LUCK: f32 = 7.0
+
+@overflow(wrap)
+pub fn next(mut rng: [u32]) -> u32 {
+    let x: u32 = rng[0]
+    if x == 0 { x = 0x9e3779b9 }
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    rng[0] = x
+    x
+}
+
+pub fn rnd(mut rng: [u32]) -> f32 {
+    (next(mut rng) >> 8).to_f32() / 16777216.0
+}
+
+/// A whole number from 0 up to (not including) n.
+pub fn below(mut rng: [u32], n: u64) -> u64 {
+    (next(mut rng).to_u64() * n) >> 32
+}
+
+/// How well one character does in one challenge, before luck.
+pub fn skill(stats: [f32], who: u64, chal: [f32], c: u64) -> f32 {
+    let s: u64 = who * 4
+    let w: u64 = c * 4
+    stats[s] * chal[w] + stats[s + 1] * chal[w + 1] + stats[s + 2] * chal[w + 2] + stats[s + 3] * chal[w + 3]
+}
+
+/// The worst total a team could possibly get, so scores can be shown from zero up.
+pub fn floor_of(chal: [f32], c: u64) -> f32 {
+    let low: f32 = 0.0
+    for k in 0..4 {
+        low += std.f32.min(chal[c * 4 + k], 0.0)
+    }
+    TEAM.to_f32() * 10.0 * low - TEAM.to_f32() * LUCK
+}
+
+/// Deal the draft board: fill `pool` with different character numbers from 0 to count - 1.
+@export("w_pool")
+pub fn w_pool(mut rng: [u32], mut pool: [u32], seed: u32, count: u32) -> u32 {
+    rng[0] = seed
+    let want: u64 = pool.len()
+    if count.to_u64() < want { return 0 }
+    let have: u64 = 0
+    while have < want {
+        let pick: u32 = below(mut rng, count.to_u64()).to_u32()
+        let fresh: bool = true
+        for i in 0..have {
+            if pool[i] == pick { fresh = false }
+        }
+        if fresh {
+            pool[have] = pick
+            have += 1
+        }
+    }
+    want.to_u32()
+}
+
+/// Zeph's draft pick: the best all-rounder left on the board, with a bit of gut feeling.
+/// Returns the pool slot he takes, or pool.len() if the board is empty.
+@export("w_zeph")
+pub fn w_zeph(mut rng: [u32], stats: [f32], pool: [u32], taken: [u32]) -> u32 {
+    let best: u64 = pool.len()
+    let best_score: f32 = -1.0
+    for i in 0..pool.len() {
+        if taken[i] == 0 {
+            let s: u64 = pool[i].to_u64() * 4
+            let score: f32 = stats[s] + stats[s + 1] + stats[s + 2] + stats[s + 3] * 0.4 + rnd(mut rng) * 4.0
+            if score > best_score {
+                best_score = score
+                best = i
+            }
+        }
+    }
+    best.to_u32()
+}
+
+/// Play one round and write its report into out[base ..]. Returns 0 if team A wins, 1 if team B.
+pub fn round(mut rng: [u32], stats: [f32], picks: [u32], chal: [f32], c: u64, mut out: [f32], base: u64) -> u64 {
+    let total_a: f32 = 0.0
+    let total_b: f32 = 0.0
+    let top_a: f32 = -100000.0
+    let top_b: f32 = -100000.0
+    let low_a: f32 = 100000.0
+    let low_b: f32 = 100000.0
+    let star_a: u32 = 0
+    let star_b: u32 = 0
+    let dud_a: u32 = 0
+    let dud_b: u32 = 0
+    for i in 0..TEAM {
+        let who: u32 = picks[i]
+        let v: f32 = skill(stats, who.to_u64(), chal, c) + (rnd(mut rng) * 2.0 - 1.0) * LUCK
+        total_a += v
+        if v > top_a {
+            top_a = v
+            star_a = who
+        }
+        if v < low_a {
+            low_a = v
+            dud_a = who
+        }
+    }
+    for i in 0..TEAM {
+        let who: u32 = picks[TEAM + i]
+        let v: f32 = skill(stats, who.to_u64(), chal, c) + (rnd(mut rng) * 2.0 - 1.0) * LUCK
+        total_b += v
+        if v > top_b {
+            top_b = v
+            star_b = who
+        }
+        if v < low_b {
+            low_b = v
+            dud_b = who
+        }
+    }
+    let low: f32 = floor_of(chal, c)
+    let a: f32 = std.f32.round(total_a - low)
+    let b: f32 = std.f32.round(total_b - low)
+    if a == b {
+        if rnd(mut rng) < 0.5 { a += 1.0 } else { b += 1.0 }
+    }
+    let a_wins: bool = a > b
+    let gap: f32 = std.f32.max(a - b, b - a) / std.f32.max(1.0, std.f32.max(a, b))
+    let tone: f32 = if gap > 0.22 { TONE_BLOWOUT } else if gap < 0.07 { TONE_CLOSE } else { TONE_PLAIN }
+    out[base + R_SCORE_A] = a
+    out[base + R_SCORE_B] = b
+    out[base + R_WINNER] = if a_wins { 0.0 } else { 1.0 }
+    out[base + R_MVP] = if a_wins { star_a.to_f32() } else { star_b.to_f32() }
+    out[base + R_FLOP] = if a_wins { dud_b.to_f32() } else { dud_a.to_f32() }
+    out[base + R_TONE] = tone
+    out[base + R_TONE_LINE] = below(mut rng, 3).to_f32()
+    out[base + R_MVP_LINE] = below(mut rng, 3).to_f32()
+    out[base + R_FLOP_LINE] = below(mut rng, 3).to_f32()
+    if a_wins { 0 } else { 1 }
+}
+
+/// Play the whole match: three different challenges, three rounds, one champion.
+/// Returns 0 if team A wins the match, 1 if team B, 9 if the buffers are the wrong size.
+@export("w_match")
+pub fn w_match(mut rng: [u32], stats: [f32], picks: [u32], chal: [f32], mut out: [f32], seed: u32) -> u32 {
+    let count: u64 = chal.len() / 4
+    if picks.len() < TEAM * 2 || out.len() < 40 || count < ROUNDS { return 9 }
+    rng[0] = seed
+    for i in 0..out.len() {
+        out[i] = 0.0
+    }
+    let wins_a: f32 = 0.0
+    let wins_b: f32 = 0.0
+    let r: u64 = 0
+    while r < ROUNDS {
+        let c: u64 = below(mut rng, count)
+        let fresh: bool = true
+        for j in 0..r {
+            if out[j * ROUND_SIZE + R_CHALLENGE] == c.to_f32() { fresh = false }
+        }
+        if fresh {
+            let base: u64 = r * ROUND_SIZE
+            out[base + R_CHALLENGE] = c.to_f32()
+            out[base + R_INTRO] = below(mut rng, 2).to_f32()
+            if round(mut rng, stats, picks, chal, c, mut out, base) == 0 { wins_a += 1.0 } else { wins_b += 1.0 }
+            r += 1
+        }
+    }
+    out[M_WINS_A] = wins_a
+    out[M_WINS_B] = wins_b
+    let sweep: bool = wins_a == 0.0 || wins_b == 0.0
+    out[M_SWEEP] = if sweep { 1.0 } else { 0.0 }
+    out[M_FINAL_LINE] = if sweep { below(mut rng, 2).to_f32() } else { below(mut rng, 3).to_f32() }
+    if wins_a > wins_b { 0 } else { 1 }
+}
+
+@export("w_root")
+pub fn root(flag: u32) -> u32 {
+    flag
+}
+
+test "the draft board has twelve different characters" {
+    let rng: Vec<u32> = Vec.filled(1, 0)
+    let pool: Vec<u32> = Vec.filled(12, 99)
+    assert w_pool(mut rng, mut pool, 2027, 24) == 12
+    for i in 0..12 {
+        assert pool[i] < 24
+        for j in 0..i {
+            assert pool[i] != pool[j]
+        }
+    }
+}
+
+test "zeph never takes a drafted character" {
+    let rng: Vec<u32> = Vec.filled(1, 5)
+    let stats: Vec<f32> = Vec.filled(48, 5.0)
+    let pool: Vec<u32> = Vec.filled(12, 0)
+    let taken: Vec<u32> = Vec.filled(12, 1)
+    for i in 0..12 {
+        pool[i] = i.to_u32()
+    }
+    assert w_zeph(mut rng, stats, pool, taken) == 12
+    taken[7] = 0
+    assert w_zeph(mut rng, stats, pool, taken) == 7
+}
+
+test "the stronger team wins a muscle challenge" {
+    let rng: Vec<u32> = Vec.filled(1, 0)
+    let stats: Vec<f32> = Vec.filled(32, 1.0)
+    for i in 0..16 {
+        stats[i] = 10.0
+    }
+    let picks: Vec<u32> = [0, 1, 2, 3, 4, 5, 6, 7]
+    let chal: Vec<f32> = Vec.filled(12, 0.0)
+    chal[0] = 3.0
+    chal[4] = 3.0
+    chal[8] = 3.0
+    let out: Vec<f32> = Vec.filled(40, 0.0)
+    assert w_match(mut rng, stats, picks, chal, mut out, 77) == 0
+    assert out[M_WINS_A] == 3.0
+    assert out[M_SWEEP] == 1.0
+    assert out[R_TONE] == TONE_BLOWOUT
+}
+
+test "the same seed replays the same match" {
+    let rng: Vec<u32> = Vec.filled(1, 0)
+    let stats: Vec<f32> = Vec.filled(32, 5.0)
+    let picks: Vec<u32> = [0, 1, 2, 3, 4, 5, 6, 7]
+    let chal: Vec<f32> = Vec.filled(64, 1.0)
+    let one: Vec<f32> = Vec.filled(40, 0.0)
+    let two: Vec<f32> = Vec.filled(40, 0.0)
+    let a = w_match(mut rng, stats, picks, chal, mut one, 123456)
+    let b = w_match(mut rng, stats, picks, chal, mut two, 123456)
+    assert a == b
+    for i in 0..40 {
+        assert one[i] == two[i]
+    }
+    assert one[M_WINS_A] + one[M_WINS_B] == 3.0
+    assert one[R_SCORE_A] >= 0.0
+    assert one[R_SCORE_B] >= 0.0
+}
