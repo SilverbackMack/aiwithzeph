@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Arena</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud" class="hidden">
+  <div id="hud-left">
+    <div class="bar-label">HEALTH <span id="hp-text">100 / 100</span></div>
+    <div class="bar" id="hp-bar"><div class="fill" id="hp-fill"></div><div class="ghost" id="hp-ghost"></div></div>
+    <div id="skills"></div>
+  </div>
+  <div id="hud-center">
+    <div id="wave">WAVE 1</div>
+    <div id="timer">00:00</div>
+    <div id="next-wave"><div id="next-wave-fill"></div></div>
+    <div id="horde" class="hidden">HORDE AT FULL STRENGTH</div>
+  </div>
+  <div id="hud-right">
+    <div class="stat"><span class="k">KILLS</span><span id="kills">0</span></div>
+    <div class="stat small"><span class="k">EMBERS</span><span class="emb">◆</span> <span id="run-embers">0</span></div>
+  </div>
+  <div id="fps-box" class="hidden"><span class="k">FPS</span> <span id="fps">60</span></div>
+  <div id="xp-wrap">
+    <div id="lvl-badge">1</div>
+    <div class="bar" id="xp-bar"><div class="fill" id="xp-fill"></div></div>
+    <div id="xp-text">XP 0 / 5</div>
+  </div>
+</div>
+
+<div id="banner"></div>
+<div id="vignette"></div>
+<div id="flash"></div>
+<div id="dmg-layer"></div>
+
+<!-- MAIN MENU -->
+<div id="title" class="screen">
+  <div class="panel menu">
+    <h1>EMBER <span>ARENA</span></h1>
+    <p class="sub">Survive the night in the burning courtyard.</p>
+    <div id="menu-knight" class="menu-knight"></div>
+    <div class="menu-btns">
+      <button id="start-btn" class="big">PLAY</button>
+      <button id="forge-btn">SKILL TREE &amp; UPGRADES</button>
+      <button id="howto-btn">HOW TO PLAY</button>
+      <button id="settings-btn">SETTINGS</button>
+    </div>
+    <div class="menu-foot">
+      <span class="embers-pill">◆ <b id="menu-embers">0</b> embers</span>
+      <span class="best">Best score: <span id="best-title">0</span></span>
+      <button id="reset-btn" class="danger small">RESET PROGRESS</button>
+    </div>
+  </div>
+</div>
+
+<!-- FORGE: skill tree / upgrades / knights -->
+<div id="forge" class="screen hidden">
+  <div class="panel forge">
+    <div class="forge-top">
+      <h2>THE FORGE</h2>
+      <span class="embers-pill">◆ <b id="forge-embers">0</b> embers</span>
+    </div>
+    <div class="tabs">
+      <button data-tab="tree" class="tab on">SKILL TREE</button>
+      <button data-tab="upgrades" class="tab">UPGRADES</button>
+      <button data-tab="knights" class="tab">KNIGHTS</button>
+    </div>
+    <div id="tab-tree" class="tabpage">
+      <p class="note">Every run starts at level 1. Each level-up offers 3 skills whose prerequisites you already own &mdash; lines show the paths.
+        Capstones need both parents. Hover a node for details.</p>
+      <div class="tree-wrap"><div id="forge-tree"></div><div id="forge-detail" class="node-detail"></div></div>
+    </div>
+    <div id="tab-upgrades" class="tabpage hidden">
+      <p class="note">Permanent upgrades, bought with embers earned at the end of every run. They apply to all knights.</p>
+      <div id="upgrade-list" class="shop"></div>
+    </div>
+    <div id="tab-knights" class="tabpage hidden">
+      <p class="note">Unlock new starting knights, each with its own weapon. Click an unlocked knight to take it into battle.</p>
+      <div id="knight-list" class="shop knights"></div>
+    </div>
+    <button class="back-btn">BACK</button>
+  </div>
+</div>
+
+<!-- HOW TO PLAY -->
+<div id="howto" class="screen hidden">
+  <div class="panel howto">
+    <h2>HOW TO PLAY</h2>
+    <ul class="help">
+      <li><b>WASD / Arrows</b> move &mdash; your knight attacks the nearest foe on its own</li>
+      <li>Collect <b class="gem">XP gems</b> to level up (max <b>level 20</b> per run). Each level-up freezes time: pick one of <b>3 skills</b> from the tree (<b>1 / 2 / 3</b> or click)</li>
+      <li>Skills come in 3 branches &mdash; <b style="color:#ff8c2a">Blade</b>, <b style="color:#ffd34a">Bulwark</b>, <b style="color:#d77bff">Pyromancy</b>. Deeper nodes need their parents first</li>
+      <li>Drink <b class="pot">potions</b> to heal &mdash; waves grow deadlier every 30 s</li>
+      <li>Watch for <b class="warn">red markings</b>: a Stone Brute is about to slam or charge. <b style="color:#ffd34a">Gold</b> markings are your own meteors</li>
+      <li>When you fall you earn <b class="emb">◆ embers</b> (kills, waves, level, champions). Spend them in the Forge on permanent upgrades and new knights</li>
+      <li><b>SPACE / SHIFT</b> dash (with Flame Step) &nbsp; <b>P / Esc</b> pause &nbsp; <b>M</b> mute &nbsp; <b>F</b> FPS</li>
+    </ul>
+    <div class="curve-box"><div class="curve-title">XP needed for each level</div><div id="xp-curve"></div></div>
+    <button class="back-btn">BACK</button>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings" class="screen hidden">
+  <div class="panel settings">
+    <h2>SETTINGS</h2>
+    <div class="set-row"><label for="set-volume">Volume</label><input id="set-volume" type="range" min="0" max="100" step="5"><span id="set-volume-val">70</span></div>
+    <div class="set-row"><label for="set-quality">Quality</label>
+      <select id="set-quality">
+        <option value="auto">Auto (adapts to frame rate)</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select></div>
+    <div class="set-row"><label for="set-shake">Screen shake</label><input id="set-shake" type="checkbox"></div>
+    <p class="note">Settings are saved with your progress.</p>
+    <button class="back-btn">BACK</button>
+  </div>
+</div>
+
+<!-- RESET CONFIRM -->
+<div id="confirm" class="screen hidden">
+  <div class="panel confirm">
+    <h2 class="dead">RESET PROGRESS?</h2>
+    <p class="sub">This erases all embers, permanent upgrades, unlocked knights and your best score.<br>It cannot be undone.</p>
+    <div class="row-btns">
+      <button id="confirm-no">CANCEL</button>
+      <button id="confirm-yes" class="danger">ERASE EVERYTHING</button>
+    </div>
+  </div>
+</div>
+
+<!-- LEVEL UP -->
+<div id="levelup" class="screen hidden">
+  <div class="panel wide lvlpanel">
+    <h2 id="lvl-title">LEVEL 2</h2>
+    <p class="sub">Choose a skill (1 / 2 / 3, or click a card or glowing node)</p>
+    <div class="lvl-body">
+      <div id="lvl-tree"></div>
+      <div class="lvl-side">
+        <div id="cards"></div>
+        <button id="reroll-btn" class="small hidden">↻ REROLL (<span id="reroll-n">0</span>)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAUSE -->
+<div id="pause" class="screen hidden">
+  <div class="panel pausepanel">
+    <h2>PAUSED</h2>
+    <div id="pause-tree"></div>
+    <div id="pause-detail" class="node-detail"></div>
+    <div class="row-btns">
+      <button id="resume-btn">RESUME</button>
+      <button id="pause-settings-btn">SETTINGS</button>
+      <button id="quit-btn" class="danger">ABANDON RUN</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="over" class="screen hidden">
+  <div class="panel">
+    <h2 class="dead">THE EMBERS FADE</h2>
+    <div id="score">0</div>
+    <div class="sub">SCORE <span id="new-best" class="hidden">&mdash; NEW BEST!</span></div>
+    <div class="over-cols">
+      <table id="summary"></table>
+      <table id="ember-sum"></table>
+    </div>
+    <div class="row-btns">
+      <button id="restart-btn">RISE AGAIN</button>
+      <button id="over-forge-btn">SPEND EMBERS</button>
+      <button id="menu-btn">MAIN MENU</button>
+    </div>
+    <div class="best">Press <b>Enter</b> to rise again</div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="meta.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
